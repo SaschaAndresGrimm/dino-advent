@@ -783,6 +783,28 @@ test('Goettis Schätze are hidden: each one needs its own move (Brüll, Flitz, S
   }
 });
 
+test('the bike can be collected after a dash, whatever the distance, and a treasure Rex ran past hops on ahead of him', async ({ game }) => {
+  await game.open({ learned: { duck: 1, stomp: 1, fire: 1, dash: 1, swim: 1, glide: 1 } });
+  await game.start(8);
+  const r = await game.eval(() => {
+    const d = window.__dino, G = d.G, p = G.p, L = G.L, sc = L.secret, tr = L.treasure, step = n => { for (let i = 0; i < n; i++) d.updatePlay(1 / 60); };
+    L.pits.length = 0; L.plats.length = 0; p.hearts = 99;
+    const reset = () => { L.obs = L.obs.filter(o => o.sec); for (const o of L.obs) { o.dead = false; o.secDone = false; } sc.state = 'idle'; sc.noticed = true; tr.shown = false; tr.got = false; tr.fly = null; G.startT = 0; G.stopped = false; p.y = 440; p.vy = 0; p.onGround = true; p.dashT = 0; p.dashCd = 0; p.inv = 999; };
+    const dashed = [];
+    for (const lead of [120, 200, 300, 420]) { reset(); p.wx = sc.x - lead; d.dash(); for (let i = 0; i < 260 && !tr.got; i++) step(1); dashed.push(tr.got); } // Rex really runs: no teleporting onto the treasure
+    reset(); p.wx = sc.x - 200; d.openSecret(sc); for (let i = 0; i < 400 && tr.fly; i++) step(1); G.slowT = 0; // landed (slow motion from an early pickup can stretch the flight), then Rex is made to overshoot it
+    p.wx = tr.x + 250; p.y = 440; const x0 = tr.x; tr.got = false; step(2); const tossed = !!tr.fly && tr.fly.x1 > p.wx; for (let i = 0; i < 120 && !tr.got; i++) step(1);
+    const got = tr.got;
+    reset(); L.pits.push({ x: sc.x + 200, w: 240 }); p.wx = sc.x - 140; d.dash(); for (let i = 0; i < 200 && !sc.state.startsWith('o'); i++) step(1); // a pit where the bike would land: it is moved past the far edge
+    const landX = tr.fly ? tr.fly.x1 : null, pit = L.pits[L.pits.length - 1], overPit = landX > pit.x - 60 && landX < pit.x + pit.w + 60; L.pits.pop();
+    return { dashed, tossed, x0, got, overPit, landed: landX != null };
+  });
+  expect(r.dashed).toEqual([true, true, true, true]);
+  expect(r.tossed).toBe(true);
+  expect(r.got).toBe(true);
+  expect(r.landed).toBe(true); expect(r.overPit).toBe(false);
+});
+
 test('fireballs and the dash pass under a ceiling overhang without destroying it', async ({ game }) => {
   await game.open({ learned: { duck: 1, stomp: 1, fire: 1, dash: 1, swim: 1, glide: 1 } });
   await game.start(20);

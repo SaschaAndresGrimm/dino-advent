@@ -368,11 +368,11 @@ function drawGate(L, cam, front) {
       ctx.strokeStyle = `rgba(255,230,170,${0.3 + 0.45 * lit})`; ctx.lineWidth = 2; for (const yy of [GROUND - 196, GROUND - 64]) { ctx.beginPath(); ctx.moveTo(px + 8, yy); ctx.lineTo(px + 38, yy); ctx.moveTo(px + 14, yy + 6); ctx.lineTo(px + 32, yy + 6); ctx.stroke(); }
       rr(px - 6, GROUND - 14, 58, 14, 4); ctx.fillStyle = shade(stone, 0.85); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.lineWidth = 2; ctx.stroke();
     }
-    for (const bx of [gx - hw - 40, gx + hw + 40]) { // braziers on the lintel
-      const by = GROUND - 276, fl = 0.8 + 0.2 * Math.sin(T * 14 + bx);
+    for (const [bk, bx] of [[0, gx - hw - 40], [1, gx + hw + 40]]) { // braziers on the lintel (the flicker phase is per brazier, never the screen x: that scrolls and would make the flame shake)
+      const by = GROUND - 276, ph = bk * 2.1, fl = 0.88 + 0.07 * Math.sin(T * 5.3 + ph) + 0.05 * Math.sin(T * 8.1 + ph * 1.7), sway = Math.sin(T * 4.2 + ph) * 2;
       ctx.fillStyle = '#4a3a30'; ctx.beginPath(); ctx.moveTo(bx - 14, by - 12); ctx.lineTo(bx + 14, by - 12); ctx.lineTo(bx + 9, by); ctx.lineTo(bx - 9, by); ctx.fill(); ctx.strokeStyle = '#1e1410'; ctx.lineWidth = 2; ctx.stroke();
       ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(bx, by - 26, 2, bx, by - 26, 46); g.addColorStop(0, 'rgba(255,200,90,.6)'); g.addColorStop(1, 'rgba(255,120,30,0)'); ctx.fillStyle = g; ctx.fillRect(bx - 46, by - 72, 92, 92); ctx.restore();
-      ctx.fillStyle = '#ff8a20'; ctx.beginPath(); ctx.moveTo(bx - 9, by - 12); ctx.quadraticCurveTo(bx - 12, by - 28 * fl, bx + Math.sin(T * 9 + bx) * 3, by - 40 * fl); ctx.quadraticCurveTo(bx + 12, by - 26 * fl, bx + 9, by - 12); ctx.fill(); ctx.fillStyle = '#ffe27a'; ctx.beginPath(); ctx.moveTo(bx - 5, by - 12); ctx.quadraticCurveTo(bx - 6, by - 22 * fl, bx, by - 28 * fl); ctx.quadraticCurveTo(bx + 6, by - 20 * fl, bx + 5, by - 12); ctx.fill();
+      ctx.fillStyle = '#ff8a20'; ctx.beginPath(); ctx.moveTo(bx - 9, by - 12); ctx.quadraticCurveTo(bx - 12, by - 28 * fl, bx + sway, by - 40 * fl); ctx.quadraticCurveTo(bx + 12, by - 26 * fl, bx + 9, by - 12); ctx.fill(); ctx.fillStyle = '#ffe27a'; ctx.beginPath(); ctx.moveTo(bx - 5, by - 12); ctx.quadraticCurveTo(bx - 6, by - 22 * fl, bx, by - 28 * fl); ctx.quadraticCurveTo(bx + 6, by - 20 * fl, bx + 5, by - 12); ctx.fill();
     }
     if (ART(G.wi) === 2) { ell(gx, GROUND - 274, hw + 60, 9, 0, '#fff'); for (let i = 0; i < 7; i++) circle(gx - 108 + i * 36, GROUND - 226, 4, ['#ff5252', '#ffd740', '#69f0ae', '#40c4ff'][(i + Math.floor(T * 3)) % 4]); }
   };
@@ -510,7 +510,7 @@ function drawPlay() {
   }
   // chili
   if (G.entering) { const u = clamp(G.entering, 0, 1), gx = L.gateX - cam, k = 1 - 0.62 * u; ctx.save(); ctx.translate(gx, GROUND); ctx.scale(k, k); ctx.translate(-gx, -GROUND); ctx.globalAlpha = 1 - 0.7 * u * u; }
-  const c = G.chili; shadow(c.wx - cam + 6, GROUND, 22 * clamp(1 - (GROUND - c.y) / 200, 0.4, 1), 0.25); chiliFx.vy = c.vy || 0; chiliFx.dig = !!c.dig; chiliFx.scared = G.p.hitT > 0 && !G.overlay ? G.p.hitT / 0.45 : 0; chiliFx.joy = c.joy > 0 ? c.joy / 0.9 : 0; squashed(c.wx - cam, c.y, (c.land || 0) / 0.14, 0, () => oChili(c.wx - cam, c.y, 1.25, c.ph, c.dig ? false : (G.bossStarted && !G.golden)));
+  const c = G.chili; shadow(c.wx - cam + 6, GROUND, 22 * clamp(1 - (GROUND - c.y) / 200, 0.4, 1), 0.25); chiliFx.vy = c.vy || 0; chiliFx.dig = !!c.dig; chiliFx.scared = G.p.hitT > 0 && !G.overlay ? G.p.hitT / 0.45 : 0; chiliFx.joy = c.joy > 0 ? c.joy / 0.9 : 0; squashed(c.wx - cam, c.y, (c.land || 0) / 0.14, 0, () => oChili(c.wx - cam, c.y, 1.25, c.ph, false)); // always faces right, like Rex (in a boss arena the boss is on the right)
   if (G.chiliSay && !G.overlay) { // speech bubble: wrapped, pinned to the left edge above the followers so it never covers Rex or the riders
     const cs = G.chiliSay, al = clamp(cs.t * 3, 0, 1) * clamp((2.6 - cs.t) * 6, 0, 1), lines = wrapLines(cs.text, 200, 19), lw = Math.max(...lines.map(l => ctx.measureText(l).width)), bw = lw + 28, bh = 14 + lines.length * 24;
     const bx0 = 14, bot = Math.max(c.y - (G.atGate ? 200 : 110), bh + 90), tx = clamp(c.wx - cam + 14, bx0 + 26, bx0 + bw - 26);

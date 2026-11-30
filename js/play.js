@@ -184,14 +184,15 @@ function endRun() {
   }, 1300);
 }
 function resetSecretPepper(L) { for (const pp of L.peppers) if (pp.sec && L.secret && L.secret.state === 'idle') pp.got = false; } // the Kiwi pepper must be there again after a respawn
+function solidX(x) { for (let k = 0; k < 4; k++) { const q = G.L.pits.find(q => x > q.x - 60 && x < q.x + q.w + 60); if (!q) break; x = q.x + q.w + 70; } return x; } // a treasure never lands over a pit (Rex runs on the ground to grab it), so move it past the far edge
 function openSecret(sc) { // a treasure's hiding place was found: it pops out and flies to where Rex can grab it
   const gs = G, L = gs.L, p = gs.p, tr = L.treasure; if (!sc || sc.state !== 'idle' || !tr) return;
   sc.state = 'open'; sc.shake = 0.9;
-  const ahead = Math.max(sc.x + 50, p.wx + 250); let f;
+  const rexAt = p.wx + L.speed * 1.1 * (0.85 + 1.4 * Math.max(0, p.dashT || 0)) + 20, ahead = solidX(Math.max(sc.x + 50, rexAt - 10)); let f; // rexAt: where Rex will be when the treasure lands (a dash covers 2.4x the ground), so it lands in front of him, never behind
   if (sc.kind === 'tree') { f = { x0: sc.x + 50, y0: GROUND - 255, x1: ahead, y1: GROUND - 100, h: 40 }; burst(sc.x, GROUND - 230, 44, ['#5fbf4a', '#2f7a2c', '#9be26a', '#fff'], 360, 500, 9, 1.3); gs.shake = Math.max(gs.shake, 0.5); panAt(sc.x, SFX.smash); }
-  else if (sc.kind === 'rock') { f = { x0: sc.x, y0: GROUND - 50, x1: Math.max(sc.x + 120, p.wx + 260), y1: GROUND - 100, h: 150 }; burst(sc.x, GROUND - 30, 30, [WORLDS[gs.wi].rock, '#5a4a3a', '#ffe08a', '#fff'], 460, 1200, 9, 0.9); }
-  else if (sc.kind === 'ice') { f = { x0: sc.x, y0: GROUND - 20, x1: Math.max(sc.x + 60, p.wx + 250), y1: GROUND - 105, h: 190 }; burst(sc.x, GROUND, 34, ['#e0f4ff', '#9fd3ff', '#fff'], 420, 900, 8, 1); panAt(sc.x, SFX.crack); }
-  else { f = { x0: sc.x, y0: GROUND - 40, x1: Math.max(sc.x + 70, p.wx + 260), y1: GROUND - 90, h: 130 }; burst(sc.x, GROUND - 40, 40, ['#8a8484', '#4a4546', '#ffb030', '#fff'], 380, 500, 9, 1.2); }
+  else if (sc.kind === 'rock') { f = { x0: sc.x, y0: GROUND - 50, x1: solidX(Math.max(sc.x + 120, rexAt)), y1: GROUND - 100, h: 150 }; burst(sc.x, GROUND - 30, 30, [WORLDS[gs.wi].rock, '#5a4a3a', '#ffe08a', '#fff'], 460, 1200, 9, 0.9); }
+  else if (sc.kind === 'ice') { f = { x0: sc.x, y0: GROUND - 20, x1: solidX(Math.max(sc.x + 60, rexAt)), y1: GROUND - 105, h: 190 }; burst(sc.x, GROUND, 34, ['#e0f4ff', '#9fd3ff', '#fff'], 420, 900, 8, 1); panAt(sc.x, SFX.crack); }
+  else { f = { x0: sc.x, y0: GROUND - 40, x1: solidX(Math.max(sc.x + 70, rexAt)), y1: GROUND - 90, h: 130 }; burst(sc.x, GROUND - 40, 40, ['#8a8484', '#4a4546', '#ffb030', '#fff'], 380, 500, 9, 1.2); }
   tr.shown = true; tr.fly = { t: 0, d: 0.85, ...f }; tr.x = f.x0; tr.y = f.y0;
   SFX.power(); setTimeout(() => { if (G === gs && scene === 'play') SFX.sparkle(); }, 300);
   toast(['Hui! Da fällt etwas heraus!', 'Der Fels ist kaputt – da war etwas drin!', 'Das Eis bricht – da war etwas drin!', 'Die Asche fliegt weg – da war etwas drin!'][tr.k], '#ffd740');
@@ -497,6 +498,7 @@ function updatePlay(dt) {
   if (sc && sc.state === 'idle') secretCue(sc, dt);
   if (tr && tr.fly) { const f = tr.fly; f.t += dt; const u = Math.min(1, f.t / f.d); tr.x = f.x0 + (f.x1 - f.x0) * u; tr.y = f.y0 + (f.y1 - f.y0) * u - f.h * Math.sin(Math.PI * u); if (u >= 1) tr.fly = null; }
   if (sc && sc.shake > 0) sc.shake -= dt;
+  if (tr && tr.shown && !tr.got && !tr.fly && !G.stopped && tr.x < p.wx - 40) { const x1 = solidX(Math.min(p.wx + L.speed * 1.1 * 0.7 + 90, Math.max(L.gateX - 160, p.wx + 120))); tr.fly = { t: 0, d: 0.7, x0: tr.x, y0: tr.y, x1, y1: GROUND - 100, h: 110 }; SFX.sparkle(); } // safety net: Rex ran past it (a dash, a late fireball), so it hops on ahead of him again
   if (tr && tr.shown && !tr.got && Math.hypot(tr.x - (p.wx + 10), tr.y - (p.y - 50)) < 78) {
     tr.got = true; SFX.egg(); SFX.rise(); G.slowT = Math.max(G.slowT || 0, 0.6); G.zoom = Math.max(G.zoom || 0, 0.9); G.rings.push({ x: tr.x, y: tr.y, r: 20, a: 1, c: '255,240,150' }); setTimeout(SFX.right, 250); burst(tr.x, tr.y, 40, ['#ffd740', '#fff', '#69f0ae'], 400, 500, 7, 1.2);
     toast(TREASURES[tr.k].name + (save.treasures[tr.k] ? '!' : ' gefunden!'), '#ffd740');
