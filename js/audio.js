@@ -137,6 +137,17 @@ const SFX = {
   nearMiss() { tone(880, 0.12, 'triangle', 0.07, 1320); tone(1320, 0.2, 'sine', 0.05, null, 0.06); },
   stomp() { duck(0.55, 0.15); noise(0.3, 0.45, 260); tone(110, 0.25, 'square', 0.13, 45); },
   boing() { tone(260, 0.18, 'triangle', 0.13, 780); },
+  squish(kind, c = 1) { // a critter is stomped: click + squelchy body (own timbre per kind), then the bounce as a boing whose pitch climbs the song's scale with every squash in a row (c = chain)
+    bus = 'sfx'; duck(0.8, 0.08); const r = 0.94 + Math.random() * 0.12; noise(0.02, 0.3, 3200, 0, 'highpass');
+    if (kind === 'hopper') { noise(0.16, 0.3, 700, 0.005, 'lowpass'); tone(190 * r, 0.16, 'sine', 0.2, 70); tone(320 * r, 0.1, 'square', 0.05, 120); } // low, wet squelch
+    else { tone(950 * r, 0.09, 'square', 0.07, 400); noise(0.07, 0.22, 1800, 0.005, 'bandpass'); tone(280 * r, 0.1, 'sine', 0.14, 110); } // small squeak
+    const m = SONGS[mus.key] || { root: 330, sc: 'maj' }, sc = SCALES[m.sc], rt = m.root * Math.pow(2, (mus.lift || 0) / 12), k = Math.min(Math.max(c, 1) - 1, 8);
+    const f = rt * Math.pow(2, (sc[k % 5] + 12 * Math.floor(k / 5)) / 12); tone(f, 0.2, 'triangle', 0.13, Math.min(f * 2, 1800), 0.04); if (c >= 3) tone(f * 2, 0.16, 'sine', 0.04, null, 0.06);
+  },
+  oof() { // a raptor is stomped away: a heavy thump, an indignant squeal and a whoosh as it flies off
+    bus = 'sfx'; duck(0.6, 0.12); noise(0.14, 0.4, 500, 0, 'lowpass'); tone(150, 0.22, 'sawtooth', 0.14, 70, 0, { lp: 700 });
+    tone(1100, 0.25, 'sawtooth', 0.04, 400, 0.05, { lp: 2500 }); noise(0.3, 0.14, 1500, 0.08, 'bandpass'); },
+  flyoff() { bus = 'sfx'; tone(1300, 0.35, 'sine', 0.07, 420, 0, { vib: 1 }); tone(1950, 0.2, 'sine', 0.02, 600); }, // slide-whistle "bwoop" when the dizzy critter tumbles away
   spark() { noise(0.4, 0.12, 2600, 0, 'bandpass'); tone(900, 0.4, 'sine', 0.05, 1800); },
   candle() { noise(0.3, 0.14, 1400); tone(180, 0.3, 'sine', 0.12, 90); [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.5, 'sine', 0.08, null, 0.12 + i * 0.09, { att: 0.01 })); tone(2349, 0.7, 'sine', 0.03, null, 0.5, { att: 0.02 }); },
   fire() { noise(0.35, 0.3, 1600); tone(200, 0.3, 'sawtooth', 0.06, 90); },

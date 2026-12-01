@@ -80,7 +80,7 @@ function dashBreak(o) { // the dash smashes obstacles and sends enemies flying
 function duckUp(id) { if (G && (id == null || G.duckHeld === id)) G.duckHeld = null; }
 function stompLand() {
   const p = G.p, th = WORLDS[G.wi];
-  SFX.stomp(); G.shake = Math.max(G.shake, 0.45); G.freeze = 0.08;
+  const sq0 = G.squashN || 0; G.shake = Math.max(G.shake, 0.45); G.freeze = 0.08;
   burst(p.wx, p.y, 26, ['#d8c3a5', '#b39b7a', '#fff'], 380, 900, 7, 0.6);
   G.rings.push({ x: p.wx + 10, y: p.y - 10, r: 20, a: 1, c: '255,240,200' });
   const sc = G.L.secret; if (sc && sc.kind === 'ice' && sc.state === 'idle' && Math.abs(sc.x - (p.wx + 10)) < 130) openSecret(sc);
@@ -90,8 +90,18 @@ function stompLand() {
     if (o.type === 'geode') breakGeode(o);
     else if (o.type === 'compy') squashCompy(o, false);
     else if (o.type === 'rock') { o.dead = true; SFX.smash(); burst(o.x, GROUND - 20, 18, [th.rock, '#5a4a3a', '#a89888'], 380, 1300, 9, 0.8); for (let i = 0; i < 2; i++) G.L.amb.push({ x: o.x + 40 + i * 40, y: GROUND - 60 - i * 20, got: false }); }
-    else if (o.type === 'raptor') { o.scared = true; o.vx = 380; o.vy = -320; }
+    else if (o.type === 'raptor') knockRaptor(o);
   }
+  if ((G.squashN || 0) === sq0) SFX.stomp(); // a squashed critter has its own sound; the plain thud would only muddy it
+}
+function knockRaptor(o) { o.scared = true; o.vx = 380; o.vy = -320; G.squashN = (G.squashN || 0) + 1; panAt(o.x, SFX.oof); }
+function flyOff(o) { const x = o.x - G.cam; if (x > -30 && x < W + 30) panAt(o.x, SFX.flyoff); } // the whistle belongs to the tumble: skip it when the critter is already off screen (Rex runs on while it lies flat)
+function squashFx(o, kind) { // sound, hit-stop and the chain for a stomped critter; the chain counts squashes since Rex last touched the ground
+  const c = G.stompChain = (G.stompChain || 0) + 1; G.squashN = (G.squashN || 0) + 1; G.freeze = Math.max(G.freeze || 0, 0.05);
+  panAt(o.x, () => SFX.squish(kind, c));
+  if (c < 2) return;
+  (G.pops || (G.pops = [])).push({ x: G.p.wx + 30, y: G.p.y - 130, t: 0.9, text: 'Kette ×' + c, c: '#ffe08a' }); // the number is for Oli; Fabio hears the climbing notes
+  if (c >= 3) { G.L.amb.push({ x: G.stopped ? G.p.wx + 50 : o.x + 110, y: GROUND - 130, got: false }); G.chili.joy = 0.9; if (c === 3) chiliSay('Hüpf-Kette!'); }
 }
 function breakGeode(o) {
   o.dead = true; panAt(o.x, SFX.smash); setTimeout(SFX.amber, 120);
@@ -100,7 +110,7 @@ function breakGeode(o) {
   toast('Bernstein-Schatz!', '#ffd166');
 }
 function squashCompy(o, bounce) {
-  o.flat = 1.1; panAt(o.x, SFX.boing); burst(o.x, GROUND - 14, 10, ['#d8e85a', '#fff'], 220, 600, 6, 0.5);
+  o.flat = 1.1; squashFx(o, 'compy'); burst(o.x, GROUND - 14, 10, ['#d8e85a', '#fff'], 220, 600, 6, 0.5);
   G.L.amb.push({ x: G.stopped ? G.p.wx + 10 : o.x + 60, y: GROUND - 110, got: false });
   if (bounce) { const p = G.p; p.vy = -720; p.jumps = 1; p.stomp = false; p.spin = 1; }
 }
@@ -434,7 +444,7 @@ function updatePlay(dt) {
   if (p.onGround && !wasGround && vy0 > 250) { p.land = 0.16; SFX.land(vy0); if (vy0 > 400 && !p.stomp) burst(p.wx, p.y, 9, ['#d8c3a5', '#b39b7a', '#fff'], 150, 260, 5, 0.45); }
   p.anti = Math.max(0, (p.anti || 0) - dt); p.hitT = Math.max(0, (p.hitT || 0) - dt); p.land = Math.max(0, (p.land || 0) - dt);
   if (!p.onGround) p.lastAir = G.t; // bounce pads only launch Rex when he comes down on them
-  if (p.onGround) { p.coyote = 0.1; p.jumps = 0; if (p.stomp) { p.stomp = false; p.spin = 1; stompLand(); } if (G.jbuf > 0 && !wasGround) { G.jbuf = 0; jump(); } } else p.coyote -= dt;
+  if (p.onGround) { p.coyote = 0.1; p.jumps = 0; G.stompChain = 0; if (p.stomp) { p.stomp = false; p.spin = 1; stompLand(); } if (G.jbuf > 0 && !wasGround) { G.jbuf = 0; jump(); } } else p.coyote -= dt;
   const wasDuck = p.duck; p.duck = G.duckHeld != null && p.onGround;
   if (p.duck && !wasDuck && wasGround) burst(p.wx + 20, GROUND, 4, ['#d8c3a5', '#b39b7a'], 120, 300, 4, 0.3);
   p.fireT -= dt; p.fireCd -= dt; p.breathT -= dt;
@@ -531,7 +541,7 @@ function updatePlay(dt) {
       case 'low': hb = { x: o.x - o.w / 2, y: -200, w: o.w, h: GROUND - 84 + 200 }; break;
       case 'geode': break;
       case 'raptor': case 'ptero': case 'compy':
-        if (o.flat) { o.flat -= dt; if (o.flat <= 0) { o.flat = 0; o.scared = true; o.vx = 300; o.vy = -300; } break; }
+        if (o.flat) { o.flat -= dt; if (o.flat <= 0) { o.flat = 0; o.scared = true; o.vx = 300; o.vy = -300; flyOff(o); } break; }
         if (o.scared) { o.x += o.vx * dt; o.vy += 900 * dt; if (o.type !== 'ptero') o.yOff = (o.yOff || 0) + o.vy * dt; else o.y += (o.vy - 300) * dt; o.alpha -= dt * 1.3; o.ph += dt * 18; if (o.alpha <= 0) o.dead = true; break; }
         if (d < 760 || o.minion) { if (o.type === 'ptero') o.x -= o.spd * dt; else o.x = cliffStep(o, o.spd * dt); o.ph += dt * (o.type === 'ptero' ? 9 : o.type === 'compy' ? 20 : 15); }
         if (o.type === 'compy') {
@@ -542,16 +552,16 @@ function updatePlay(dt) {
         if (o.type === 'ptero') { o.y = o.baseY + Math.sin(T * 4 + o.x * 0.01) * 8; hb = { x: o.x - 28, y: o.y - 14, w: 56, h: 26 }; }
         else {
           hb = { x: o.x - 26, y: GROUND - 62, w: 52, h: 60 };
-          if (o.type === 'raptor' && p.stomp && p.y <= hb.y + 40 && overlap(pb, hb)) { o.scared = true; o.vx = 380; o.vy = -320; hb = null; } // a stomp coming down on a raptor wins: it is knocked away before it can hurt
+          if (o.type === 'raptor' && p.stomp && p.y <= hb.y + 40 && overlap(pb, hb)) { knockRaptor(o); hb = null; } // a stomp coming down on a raptor wins: it is knocked away before it can hurt
         }
         break;
       case 'hopper':
-        if (o.flat) { o.flat -= dt; if (o.flat <= 0) { o.flat = 0; o.scared = true; o.vx = 300; o.vy = -300; } break; }
+        if (o.flat) { o.flat -= dt; if (o.flat <= 0) { o.flat = 0; o.scared = true; o.vx = 300; o.vy = -300; flyOff(o); } break; }
         if (o.scared) { o.x += o.vx * dt; o.vy += 900 * dt; o.yOff = (o.yOff || 0) + o.vy * dt; o.alpha = (o.alpha == null ? 1 : o.alpha) - dt * 1.3; if (o.alpha <= 0) o.dead = true; break; }
         if (d < 800) { o.x = cliffStep(o, 95 * dt); o.hp += dt; }
         o.hy = 120 * Math.abs(Math.sin(o.hp * 3.3));
         hb = { x: o.x - 22, y: GROUND - 46 - o.hy, w: 44, h: 44 };
-        if (p.inv <= 0 && overlap(pb, hb) && p.vy > 0 && p.y <= hb.y + 28) { o.flat = 0.9; panAt(o.x, SFX.boing); burst(o.x, GROUND - o.hy - 20, 10, ['#9be26a', '#fff'], 220, 600, 6, 0.5); L.amb.push({ x: o.x + 60, y: GROUND - 110, got: false }); p.vy = -720; p.jumps = 1; p.stomp = false; p.spin = 1; hb = null; }
+        if (p.inv <= 0 && overlap(pb, hb) && p.vy > 0 && p.y <= hb.y + 28) { o.flat = 0.9; squashFx(o, 'hopper'); burst(o.x, GROUND - o.hy - 20, 10, ['#9be26a', '#fff'], 220, 600, 6, 0.5); L.amb.push({ x: o.x + 60, y: GROUND - 110, got: false }); p.vy = -720; p.jumps = 1; p.stomp = false; p.spin = 1; hb = null; }
         break;
       case 'plant':
         if (d < 680 && d > -50) { o.shoot -= dt; if (o.shoot <= 0) { o.shoot = 1.55; o.pop = 0.3; L.obs.push({ type: 'seed', x: o.x - 28, y: GROUND - 30, rot: 0 }); SFX.boing(); } }
