@@ -372,7 +372,7 @@ test('finishing a level shows results and the button returns to the map', async 
 test('endless run gets harder: tiers rise, easy start, doubled dangers later', async ({ game }) => {
   await game.open();
   const r = await game.eval(() => {
-    window.__dino.startLevel(1, true); const L = window.__dino.G.L;
+    window.__dino.startLevel(1, true); const L = window.__dino.G.L; L.more(200000);
     const hard = ['raptor', 'ptero', 'compy', 'geyser', 'geode'], first = L.tierX[0];
     const early = L.obs.filter(o => o.x < first), late = L.obs.filter(o => o.x > L.tierX[3]);
     return { tiers: L.tierX.length, earlyHard: early.filter(o => hard.includes(o.type) || (o.type === 'ptero')).length, earlyN: early.length, lateHard: late.filter(o => hard.includes(o.type)).length };
@@ -381,6 +381,72 @@ test('endless run gets harder: tiers rise, easy start, doubled dangers later', a
   expect(r.earlyHard).toBe(0);
   expect(r.earlyN).toBeGreaterThan(3);
   expect(r.lateHard).toBeGreaterThan(5);
+});
+
+test('endless run never runs out of track: generates ahead, prunes behind, difficulty is capped', async ({ game }) => {
+  await game.open();
+  await game.start(1, true);
+  const r = await game.eval(() => {
+    const d = window.__dino, G = d.G, L = G.L, out = {};
+    out.startObs = L.obs.length;
+    for (let step = 0; step < 60; step++) { G.p.wx += 10000; G.p.inv = 99; G.p.hearts = 3; G.p.y = 440; G.p.vy = 0; G.pruneT = 0; d.updatePlay(0.05); }
+    out.wx = G.p.wx; out.genX = L.genX; out.ahead = L.obs.filter(o => o.x > G.p.wx && o.x < G.p.wx + 3000).length; out.total = L.obs.length; out.tiers = L.tierX.length;
+    return out;
+  });
+  expect(r.genX).toBeGreaterThan(r.wx + 3000);
+  expect(r.ahead).toBeGreaterThan(2);
+  expect(r.total).toBeLessThan(400); // old segments are dropped
+  expect(r.tiers).toBeGreaterThan(8);
+  // difficulty plateaus at the cap: late raptors are no faster than tier-8 ones
+  const sp = await game.eval(() => { const L = window.__dino.G.L; L.more(L.genX + 400000); const r = L.obs.filter(o => o.type === 'raptor'); return [Math.max(...r.map(o => o.spd)), 140 + 1 * 20 + 7 * 10]; });
+  expect(sp[0]).toBeLessThanOrEqual(sp[1]);
+});
+
+test('endless rhythm: modifiers every third tier, rarer hearts, a hit ends the streak, modifiers switch on and off', async ({ game }) => {
+  await game.open();
+  await game.start(0, true);
+  const r = await game.eval(() => {
+    const d = window.__dino, G = d.G, L = G.L; L.more(400000);
+    const out = { mods: L.mods.map(m => ({ k: m.kind, t: m.tier, ok: m.x1 > m.x0 && m.x1 < 1e11 })), hearts: L.hearts.map(h => h.x) };
+    L.pits.length = 0; L.obs.length = 0; L.plats.length = 0; // flat empty ground: teleporting must not land in a pit (the fall would move Rex back)
+    // streak: 4000 px without a hit pays x1.25, a hit takes it away again
+    G.p.inv = 99; G.p.hearts = 3; G.p.wx = 5000; G.bestWx = 5000; G.clean = 0; d.updatePlay(0.016); G.p.wx = 9000; d.updatePlay(0.016); out.mult = G.mult; const sc = G.score;
+    G.p.inv = 0; d.hurt(true); G.p.wx += 40; d.updatePlay(0.016); out.multAfterHit = G.mult;
+    // the first modifier switches on inside its range and fades out after it
+    const m = L.mods[0]; G.p.inv = 99; G.p.hearts = 3; G.p.wx = m.x0 + 50; d.updatePlay(0.016); out.on = G.modKind; out.show = G.modShow;
+    G.p.wx = m.x1 + 200; for (let i = 0; i < 90; i++) { G.p.inv = 99; G.p.hearts = 3; d.updatePlay(0.016); } out.off = G.modKind; out.shownAfter = G.modShow;
+    return out;
+  });
+  expect(r.mods.length).toBeGreaterThanOrEqual(3);
+  expect(r.mods.map(m => m.t % 3)).toEqual(r.mods.map(() => 0));
+  expect(r.mods.every(m => m.ok)).toBe(true);
+  const gap = (a, b) => r.hearts[b] - r.hearts[a];
+  expect(gap(r.hearts.length - 2, r.hearts.length - 1)).toBeGreaterThan(gap(0, 1)); // hearts get rarer as the tier rises
+  expect(r.mult).toBe(1.25);
+  expect(r.multAfterHit).toBe(1);
+  expect(['night', 'storm', 'rush', 'meteor']).toContain(r.on);
+  expect(r.show).toBe(r.on);
+  expect(r.off).toBe(null);
+  expect(r.shownAfter).toBe(null);
+});
+
+test('endless waves: breathers hold no hard enemies, hard waves do, hearts only come in breathers', async ({ game }) => {
+  await game.open();
+  await game.start(0, true);
+  const r = await game.eval(() => {
+    const L = window.__dino.G.L; L.more(300000);
+    const hard = ['raptor', 'ptero', 'compy', 'hopper', 'plant', 'meteor', 'geyser', 'geode'], cnt = { calm: 0, hard: 0, gauntlet: 0 }, segs = { calm: 0, hard: 0, gauntlet: 0 }, heartMode = {};
+    for (let k = 0; k + 1 < L.rhythm.length; k++) {
+      const a = L.rhythm[k], b = L.rhythm[k + 1]; if (!(a.mode in cnt)) continue;
+      segs[a.mode]++; cnt[a.mode] += L.obs.filter(o => o.x >= a.x && o.x < b.x && hard.includes(o.type)).length;
+    }
+    for (const h of L.hearts) { const seg = L.rhythm.filter(q => q.x <= h.x - 150).pop(); heartMode[seg ? seg.mode : 'none'] = 1; }
+    return { cnt, segs, heartMode: Object.keys(heartMode) };
+  });
+  expect(r.segs.calm).toBeGreaterThan(20); expect(r.segs.hard).toBeGreaterThan(20); expect(r.segs.gauntlet).toBeGreaterThan(5);
+  expect(r.cnt.calm).toBe(0);
+  expect(r.cnt.hard / r.segs.hard).toBeGreaterThan(0.5);
+  expect(r.heartMode).not.toContain('hard'); expect(r.heartMode).not.toContain('gauntlet');
 });
 
 test('gate: the heroes walk in, the screen brightens, then the results appear', async ({ game, page }) => {

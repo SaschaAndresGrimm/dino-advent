@@ -69,6 +69,7 @@ Section notes (what the pieces do):
 
 ### Level generation (`buildLevel`)
 - Seeded RNG per level, so a level is the same every time (endless runs use a random seed).
+- Endless runs are generated on demand: `buildLevel` returns `L.more(upTo)` (called from `updatePlay` to stay ~4000 px ahead) and `updatePlay` prunes content far behind the camera. The generated difficulty stops rising at `ENDLESS_TIER_CAP`; the shown tier keeps counting. Per-segment generation must keep consuming `R()` in order so a daily seed stays deterministic.
 - A hand-made tutorial opens days 1, 4, 7, 10, 13, 16 and 19 (first level of a theme introduces the skill).
 - Then `LV.segs` segments are laid out left to right. Each segment is a **pattern**: an entry of `P` (`rock`, `pit`, `raptor`, `hopper`, `crumble`, `meteors`, `wall`, `jellies`…) that pushes obstacles/platforms/amber into `L` and returns its width.
 - `th.patterns` lists which patterns a theme uses (duplicates raise the odds). `NEEDS` hides patterns whose skill is not yet learned. `HARD`/`COMBO` plus the **tier** (`LV.maxTier`, rising with progress) decide how hard the pool is.

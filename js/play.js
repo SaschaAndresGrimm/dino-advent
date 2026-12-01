@@ -174,7 +174,7 @@ function swimRoar() { // bubbles instead of sound rings: a burst from the mouth,
 function hurt(force) {
   const p = G.p; if (!force && (p.inv > 0 || p.dashT > 0)) return;
   if (!force && G.shield) { G.shield = false; p.inv = 1.2; SFX.smash(); G.rings.push({ x: p.wx, y: p.y - 70, r: 30, a: 1, c: '150,220,255' }); burst(p.wx, p.y - 70, 24, ['#bfe9ff', '#fff', '#7fd0ff'], 320, 200, 6, 0.8); toast('Der Schutzschild hat dich gerettet!', '#9fd3ff'); return; }
-  p.hearts--; p.hitT = 0.45; G.hits = (G.hits || 0) + 1; p.inv = 1.8; SFX.hurt(); if (p.hearts === 1) setTimeout(() => { if (scene === 'play' && G && !G.overlay) SFX.lowHeart(); }, 350); G.shake = p.hearts <= 0 ? 0 : 0.35; G.hitFlash = 0.45;
+  p.hearts--; G.clean = 0; p.hitT = 0.45; G.hits = (G.hits || 0) + 1; p.inv = 1.8; SFX.hurt(); if (p.hearts === 1) setTimeout(() => { if (scene === 'play' && G && !G.overlay) SFX.lowHeart(); }, 350); G.shake = p.hearts <= 0 ? 0 : 0.35; G.hitFlash = 0.45;
   try { if (!save.calm && navigator.vibrate) navigator.vibrate(180); } catch (e) {}
   if (!force) p.vy = Math.min(p.vy, -450);
   chiliSay(pick(['Aua! Nicht aufgeben!', 'Weiter geht\'s, ihr zwei!', 'Du schaffst das!']), true, 'worried');
@@ -405,12 +405,13 @@ function finishLevel() {
 
 function nearMiss(o, hb, pb, p) { // clearing a hazard by a hair pays 2 amber
   if (pb.x > hb.x + hb.w) {
-    if (!o.near) return; o.nm = true; if ((G.nearN || 0) >= NEAR_CAP) return; G.nearN = (G.nearN || 0) + 1; G.amber += 2; for (let i = 0; i < 2; i++) (G.flyAmb || (G.flyAmb = [])).push({ x: p.wx - G.cam + 30, y: p.y - 90 - i * 18, t: -i * 0.12 }); SFX.nearMiss();
+    if (!o.near) return; o.nm = true; if ((G.nearN || 0) >= (G.endless ? NEAR_CAP * 5 : NEAR_CAP)) return; G.nearN = (G.nearN || 0) + 1; G.amber += 2; for (let i = 0; i < 2; i++) (G.flyAmb || (G.flyAmb = [])).push({ x: p.wx - G.cam + 30, y: p.y - 90 - i * 18, t: -i * 0.12 }); SFX.nearMiss();
     (G.pops || (G.pops = [])).push({ x: p.wx + 30, y: p.y - 130, t: 0.9, text: 'Knapp! +2', c: '#ffe08a' }); G.rings.push({ x: p.wx + 20, y: p.y - 60, r: 10, a: 0.7, c: '255,224,138' });
     return;
   }
   if (!o.near && hb.y >= 0 && overlap(pb, { x: hb.x - NEAR_PX, y: hb.y - NEAR_PX, w: hb.w + 2 * NEAR_PX, h: hb.h + 2 * NEAR_PX })) o.near = true; // hb.y < 0: ceiling hazards (duck under them) are not near misses
 }
+const MOD_TEXT = { night: 'Nacht! Dein Licht zeigt den Weg.', storm: 'Sturm! Der Wind schubst dich in der Luft.', rush: 'Doppeltempo! Sammle viel Bernstein.', meteor: 'Meteoriten-Regen! Achte aufs rote Blinken.' };
 function updatePlay(dt) {
   const L = G.L, p = G.p, th = WORLDS[G.wi];
   for (const r of G.rings) { r.r += 500 * dt; r.a -= dt * 1.8; } G.rings = G.rings.filter(r => r.a > 0);
@@ -426,7 +427,14 @@ function updatePlay(dt) {
   G.t += dt; if (G.slowT > 0) { G.slowT -= dt; dt *= 0.3; } if (G.banner) { G.banner.t -= dt; if (!G.banner.hit && G.banner.t <= 1.82) { G.banner.hit = true; SFX.stamp(); G.shake = Math.max(G.shake, 0.3); G.zoom = Math.max(G.zoom || 0, 0.5); } if (G.banner.t <= 0) G.banner = null; }
   if (G.tip) { G.tip.t -= dt; if (G.tip.t <= 0) G.tip = null; }
   if (G.startT > 0) G.startT -= dt;
-  let spd = (G.startT > 0 || G.stopped) ? 0 : L.speed * (L.endless ? 1 + clamp((p.wx - 200) / 50000, 0, 0.7) : 1 + 0.1 * clamp(p.wx / L.gateX, 0, 1));
+  if (G.endless) { // modifiers (levelgen L.mods): announce on entry, ease the effect in and out
+    const m = L.mods.find(q => p.wx >= q.x0 && p.wx < q.x1), kind = m ? m.kind : null;
+    if (kind !== G.modKind) { G.modKind = kind; if (kind) { SFX.power(); toast(MOD_TEXT[kind], '#ffd37a'); } }
+    if (kind) G.modShow = kind;
+    G.modA = clamp((G.modA || 0) + (kind ? 1 : -1) * dt * 0.8, 0, 1); if (G.modA <= 0) G.modShow = null;
+  }
+  const rushK = G.modShow === 'rush' ? 0.2 * (G.modA || 0) : 0, ramp = L.endless ? endlessRamp(p.wx) : 0;
+  let spd = (G.startT > 0 || G.stopped) ? 0 : L.speed * (L.endless ? 1 + ramp + rushK : 1 + 0.1 * clamp(p.wx / L.gateX, 0, 1));
   if (p.y > GROUND + 5) spd = 0;
   p.dashCd = Math.max(0, (p.dashCd || 0) - dt); if (L.dashWall && p.dashCd > 0 && !(p.dashT > 0) && p.wx > L.dashWall - 450 && p.wx < L.dashWall) p.dashCd = 0; // tutorial wall: an early or wasted dash never leaves the boy without FLITZ
   if (p.dashT > 0) { p.dashT -= dt; spd *= 2.4; if (Math.random() < 0.7) burst(p.wx - 20, p.y - 20 - Math.random() * 60, 1, ['#fff', '#ffe08a'], 80, -40, 5, 0.35); }
@@ -435,7 +443,7 @@ function updatePlay(dt) {
   p.wx += spd * dt; p.ph += dt * (spd > 0 ? 13 : 2);
   // physics
   for (const pl of L.plats) if (pl.crumble) { if (pl.t != null && !pl.gone) { pl.t -= dt; if (pl.t <= 0) { pl.gone = true; pl.fv = 0; burst(pl.x + pl.w / 2, pl.y, 14, ['#b8a58a', '#7a6a58', '#fff'], 220, 300, 7, 0.7); } } if (pl.gone) { pl.fv += 2200 * dt; pl.y += pl.fv * dt; } }
-  const prevY = p.y, wasGround = p.onGround, vy0 = p.vy; p.vy += (L.swim ? 520 : p.dashT > 0 ? GRAV * 0.25 : GRAV) * dt; if (L.swim) { if (G.duckHeld != null) p.vy += 1700 * dt; p.vy = clamp(p.vy, -430, 400); if (Math.random() < 0.05) burst(p.wx + 40, p.y - 80, 1, ['#dff'], 40, -120, 6, 0.8); } if (p.gliding) p.vy = Math.min(p.vy, 140); if (p.stomp) { if (p.spin < 1) { p.spin = Math.min(1, p.spin + dt / 0.36); p.vy = Math.min(p.vy, 120); if (p.spin >= 1) { p.vy = 1500; SFX.duck(); } } else p.vy = Math.max(p.vy, 1500); } p.y += p.vy * dt; p.onGround = false;
+  const prevY = p.y, wasGround = p.onGround, vy0 = p.vy; p.vy += (L.swim ? 520 : p.dashT > 0 ? GRAV * 0.25 : GRAV) * dt; if (G.modShow === 'storm' && !p.onGround && !L.swim) p.vy += Math.sin(G.t * 1.7 + p.wx * 0.002) * 420 * G.modA * dt; /* storm gusts push the jump arc a little */ if (L.swim) { if (G.duckHeld != null) p.vy += 1700 * dt; p.vy = clamp(p.vy, -430, 400); if (Math.random() < 0.05) burst(p.wx + 40, p.y - 80, 1, ['#dff'], 40, -120, 6, 0.8); } if (p.gliding) p.vy = Math.min(p.vy, 140); if (p.stomp) { if (p.spin < 1) { p.spin = Math.min(1, p.spin + dt / 0.36); p.vy = Math.min(p.vy, 120); if (p.spin >= 1) { p.vy = 1500; SFX.duck(); } } else p.vy = Math.max(p.vy, 1500); } p.y += p.vy * dt; p.onGround = false;
   if (L.swim && p.y < 175) { p.y = 175; p.vy = Math.max(0, p.vy); }
   if (p.vy >= 0) {
     for (const pl of L.plats) if (!pl.gone && p.wx + 25 > pl.x && p.wx - 25 < pl.x + pl.w && prevY <= pl.y + 1 && p.y >= pl.y) { p.y = pl.y; p.vy = 0; p.onGround = true; if (pl.crumble && pl.t == null) { pl.t = 0.5; SFX.crack(); } break; }
@@ -486,8 +494,16 @@ function updatePlay(dt) {
   if (p.roarT > 0 && !G.boss && !L.swim) roarWave();
   if (p.bubT > 0) { p.bubT -= dt; const wx = p.wx + 80 + (1 - p.bubT / 0.5) * 280; burst(wx, p.y - 100 + (Math.random() - 0.5) * 170, 2, ['#e8ffff', '#bfeaff', '#fff'], 60, -170, 6, 0.9); } // the wave front travels about 280 px ahead
   G.cam = p.wx - (p.lungeOff || 0) - (270 - ARENA_SHIFT * (G.arena || 0)) + G.nudge; // in a boss arena Rex slides left so the whole boss fits on screen
-  if (G.endless) { let tr = 1; for (const tx of L.tierX) if (p.wx >= tx) tr++; if (tr > G.tier) { G.tier = tr; SFX.power(); G.shake = Math.max(G.shake, 0.3); toast(['', '', 'Stufe 2 – mehr Gegner!', 'Stufe 3 – neue Gefahren!', 'Stufe 4 – doppelte Gefahren!'][tr] || `Stufe ${tr} – nur für Profis!`, '#ff9a5a'); }
-    G.score = Math.max(G.score, Math.floor((p.wx - 200) / 25) + G.amber * 3); if (G.score >= G.heartAt) { G.heartAt += 500; if (p.hearts < G.maxH) { p.hearts++; SFX.heart(); toast('Ein Herz zurück!', '#ff8a9a'); } else toast(G.score + ' Punkte!', '#ffe08a'); } }
+  if (G.endless && L.more) { // endless: keep ~4000 px of track generated ahead, drop what is far behind (the arrays stay short on long runs)
+    if (p.wx + 4000 > L.genX) L.more(p.wx + 6000);
+    G.pruneT = (G.pruneT || 0) - dt;
+    if (G.pruneT <= 0) { G.pruneT = 2; const cut = G.cam - 1500, drop = (arr, f) => { for (let i = arr.length - 1; i >= 0; i--) if (f(arr[i]) < cut) arr.splice(i, 1); }; drop(L.obs, o => o.x + (o.w || 0)); drop(L.pits, q => q.x + q.w); drop(L.plats, q => q.x + q.w); drop(L.amb, a => a.x); drop(L.peppers, q => q.x); drop(L.hearts, q => q.x); drop(L.tips, q => q.x); drop(L.rhythm, q => q.x); drop(L.mods, q => q.x1); }
+  }
+  if (G.endless) { let tr = G.tier; while (tr - 1 < L.tierX.length && p.wx >= L.tierX[tr - 1]) tr++; if (tr > G.tier) { G.tier = tr; SFX.power(); G.shake = Math.max(G.shake, 0.3); toast(['', '', 'Stufe 2 – mehr Gegner!', 'Stufe 3 – neue Gefahren!', 'Stufe 4 – doppelte Gefahren!'][tr] || (tr > ENDLESS_TIER_CAP ? `Stufe ${tr} – du bist ein Dino-Meister!` : `Stufe ${tr} – nur für Profis!`), '#ff9a5a'); }
+    const dx = Math.max(0, p.wx - (G.bestWx == null ? p.wx : G.bestWx)); G.bestWx = Math.max(G.bestWx || 0, p.wx); G.clean = (G.clean || 0) + dx; // streak: distance since the last hit multiplies the distance points
+    const mult = G.clean >= 16000 ? 2 : G.clean >= 8000 ? 1.5 : G.clean >= 3000 ? 1.25 : 1; if (mult > (G.mult || 1)) { SFX.amber(); toast(`Serie! Punkte ×${mult}`, '#ffe08a'); } G.mult = mult;
+    G.dist = (G.dist || 0) + dx / 25 * mult;
+    G.score = Math.max(G.score, Math.floor(G.dist) + G.amber * 3); if (G.score >= G.heartAt) { G.heartAt += 500 + 100 * clamp(G.tier - 3, 0, 5); if (p.hearts < G.maxH) { p.hearts++; SFX.heart(); toast('Ein Herz zurück!', '#ff8a9a'); } else toast(G.score + ' Punkte!', '#ffe08a'); } }
   // tips, checkpoints
   for (const t of L.tips) if (!t.shown && p.wx >= t.x) { t.shown = true; G.tip = { text: t.text, t: 6.5 }; }
   for (const c of L.cps) if (!c.on && p.wx >= c.x) { c.on = true; G.cp = c.x; SFX.flag(); chiliSay(pick(['Fähnchen! Weiter so!', 'Pfoten hoch, ihr zwei!', 'Prima, das war stark!'])); if (p.hearts < G.maxH) { p.hearts++; toast('Fähnchen erreicht – ein Herz zurück!', '#ff8a9a'); } else toast('Fähnchen erreicht!', '#ffe08a'); }

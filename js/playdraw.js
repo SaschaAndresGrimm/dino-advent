@@ -445,6 +445,21 @@ function drawCheckpoint(c, x) { // stone post with a flag: grey and limp, then g
   if (on) { drawStar(x + 24, fy + 15 + Math.sin(T * 6 - 1.2) * 1.5, 7, '#fff7c8'); for (let i = 0; i < 4; i++) { const u = (T * 0.7 + i / 4) % 1; ctx.globalAlpha = 1 - u; drawStar(x + 30 + Math.sin(i * 3 + T) * 18, fy + 10 - u * 50, 3 + (1 - u) * 2.5, '#fff3a0'); } ctx.globalAlpha = 1; }
   else { ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x + 14, fy + 6); ctx.lineTo(x + 24, fy + 20); ctx.moveTo(x + 36, fy + 4); ctx.lineTo(x + 30, fy + 14); ctx.stroke(); }
 }
+function drawModifier(kind, a, p) { // endless modifiers: night (a lantern light ahead of Rex), storm (slanted wind streaks), rush (speed lines)
+  if (kind === 'night') {
+    const cx = 480, cy = clamp(p.y - 80, 160, 400), g = ctx.createRadialGradient(cx, cy, 190, cx, cy, 620);
+    g.addColorStop(0, 'rgba(6,10,36,0)'); g.addColorStop(0.55, `rgba(6,10,36,${0.4 * a})`); g.addColorStop(1, `rgba(6,10,36,${0.74 * a})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  } else if (kind === 'storm' || kind === 'rush') {
+    const storm = kind === 'storm', n = storm ? 16 : 12;
+    if (storm) { ctx.fillStyle = `rgba(40,60,90,${0.12 * a})`; ctx.fillRect(0, 0, W, H); }
+    ctx.lineCap = 'round'; ctx.strokeStyle = storm ? `rgba(220,235,255,${0.35 * a})` : `rgba(255,236,170,${0.3 * a})`; ctx.lineWidth = storm ? 2 : 3;
+    for (let k = 0; k < n; k++) {
+      const sp = storm ? 1500 : 1900, len = storm ? 60 : 110, x = W + 120 - ((T * sp + k * 211) % (W + 240)), y = (k * 97 + (storm ? T * 40 : 0)) % (GROUND - 20) + 10;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y + (storm ? len * 0.35 : 0)); ctx.stroke();
+    }
+  }
+}
 function todU() { // 0..1 how far the light has turned toward sunset: late in a level, or slowly in endless runs
   if (G.L.endless) return 0.5 - 0.5 * Math.cos(T * 0.035);
   const p = clamp(G.p.wx / Math.max(1, G.L.gateX), 0, 1), u = clamp((p - 0.4) / 0.6, 0, 1); return u * u * (3 - 2 * u);
@@ -588,6 +603,7 @@ function drawPlay() {
   drawFarForeground(G.wi, cam);
   if (TOD > 0.01) { const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, `rgba(255,110,70,${0.1 * TOD})`); g.addColorStop(0.6, `rgba(255,150,70,${0.2 * TOD})`); g.addColorStop(1, `rgba(110,40,70,${0.16 * TOD})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
   gradeVignette(G.wi, ART(G.wi), L.gateX > 0 ? clamp(p.wx / L.gateX, 0, 1) : 0.5);
+  if (G.modShow && G.modA > 0) drawModifier(G.modShow, G.modA, p);
   ctx.restore(); TOD = 0; chiliFx.dive = false;
   if (G.boss && G.boss.phase === 0 && (G.boss.state === 'enter' || (G.boss.state === 'taunt' && G.boss.t < 0.7))) { const bb = G.boss, u = bb.state === 'enter' ? clamp(bb.t / 0.6, 0, 1) : 1 - clamp(bb.t / 0.7, 0, 1), hh = 34 * u * u * (3 - 2 * u); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, hh); ctx.fillRect(0, H - hh, W, hh); } // cinematic bars for the boss entrance
   if (G.boss && G.boss.state === 'enter') { const wa = 0.18 + 0.14 * Math.sin(T * 12), wg = ctx.createRadialGradient(W / 2, H / 2, 200, W / 2, H / 2, 560); wg.addColorStop(0, 'rgba(255,40,20,0)'); wg.addColorStop(1, `rgba(255,40,20,${wa})`); ctx.fillStyle = wg; ctx.fillRect(0, 0, W, H); }
@@ -668,7 +684,9 @@ function drawHUD() {
   const p = G.p, th = WORLDS[G.wi];
   const bossBar = !!(G.boss && G.boss.state !== 'enter' && !G.golden && !G.bossDone); // boss health replaces the egg pill
   for (let i = 0; i < G.maxH; i++) drawHeart(34 + i * 40, 38, 1.25, i < p.hearts);
-  if (G.endless) { rr(W / 2 - 110, 12, 220, 54, 27); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill(); otxt(String(G.score), W / 2, 36, 32, '#ffe08a', 'rgba(0,0,0,.7)', 6); txt('Rekord ' + Math.max(save.best[G.wi] || 0, G.score), W / 2, 58, 14, 'rgba(255,255,255,.8)', 'center', 'normal'); rr(W / 2 - 52, 72, 104, 24, 12); ctx.fillStyle = G.tier >= 4 ? 'rgba(200,50,30,.85)' : G.tier >= 2 ? 'rgba(230,140,30,.85)' : 'rgba(40,110,170,.85)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.stroke(); txt('Stufe ' + G.tier, W / 2, 85, 16, '#fff'); }
+  if (G.endless) { rr(W / 2 - 110, 12, 220, 54, 27); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill(); otxt(String(G.score), W / 2, 36, 32, '#ffe08a', 'rgba(0,0,0,.7)', 6); txt('Rekord ' + Math.max(save.best[G.wi] || 0, G.score), W / 2, 58, 14, 'rgba(255,255,255,.8)', 'center', 'normal'); rr(W / 2 - 52, 72, 104, 24, 12); ctx.fillStyle = G.tier >= 4 ? 'rgba(200,50,30,.85)' : G.tier >= 2 ? 'rgba(230,140,30,.85)' : 'rgba(40,110,170,.85)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.stroke(); txt('Stufe ' + G.tier, W / 2, 85, 16, '#fff');
+    if (G.modShow) { const nm = { night: 'Nacht', storm: 'Sturm', rush: 'Tempo', meteor: 'Meteore' }[G.modShow]; rr(W / 2 + 62, 72, 96, 24, 12); ctx.fillStyle = `rgba(90,60,150,${0.85 * G.modA})`; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.stroke(); txt(nm, W / 2 + 110, 85, 16, '#fff'); }
+    if (G.mult > 1) { rr(W / 2 - 158, 72, 96, 24, 12); ctx.fillStyle = 'rgba(40,140,90,.85)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.stroke(); txt('Serie ×' + G.mult, W / 2 - 110, 85, 16, '#fff'); } }
   else if (!bossBar) { rr(W / 2 - 92, 12, 184, 54, 27); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill(); }
   if (!G.endless && !bossBar) for (let k = 0; k < 3; k++) { const got = G.eggsGot[k] && !G.flyEggs.some(f => f.k === k), before = G.li >= 0 && save.lvE[G.li][k]; drawEgg(W / 2 - 50 + k * 50, 39, 17 * (1 + G.slotPop[k]), got || before ? th.egg : 'rgba(255,255,255,.15)', got || before ? th.eggSpot : 'rgba(255,255,255,.1)', got ? 0.6 : 0, 0, got ? 1 : before ? 0.45 : 1); }
   drawAmber(190, 38, 12 * (1 + 0.45 * (G.amberPop || 0))); otxt(String(G.amber), 212, 39, 26, '#ffe08a', 'rgba(0,0,0,.7)', 5, 'left');
