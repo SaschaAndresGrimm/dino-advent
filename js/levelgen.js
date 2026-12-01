@@ -3,6 +3,8 @@
 // =====================================================================
 // Level generation
 // =====================================================================
+function endlessRamp(wx) { return 0.7 * clamp((wx - 200) / 50000, 0, 1) + 0.5 * (1 - Math.exp(-Math.max(0, wx - 50200) / 80000)); } // endless speed bonus: +70% by 50 000 px, then a slow climb towards +120%
+const ENDLESS_TIER_CAP = 8; // generated difficulty (gaps, patterns, enemy speed) stops rising here
 function buildLevel(wi, endless, LV) { // LV = the calendar level spec (or undefined for endless runs)
   const th = WORLDS[wi], R = rng(endless ? (dailySeed ? dailySeed * 8 + wi : (Date.now() & 0xffffff) + wi) : (LV ? 777 + LV.li * 1013 + 91 : 777 + wi * 1013));
   const dayN = LV ? LV.day : 99, first = LV ? LV.sub === 0 : true, SK = skillsFor(LV ? LV.li : null, wi), bossKind = LV ? LV.boss : null;
@@ -57,7 +59,7 @@ function buildLevel(wi, endless, LV) { // LV = the calendar level spec (or undef
     geyser: x => { firstTip('geyser', x - 1200, 'Lava-Pfützen! Spring drüber, wenn es spritzt!'); L.obs.push({ type: 'geyser', x: x + 40, t: 0, fired: false }); return 100; },
   };
   let x = 900;
-  if (endless) { L.endless = true; L.tierX = []; }
+  if (endless) { L.endless = true; L.tierX = []; L.mods = []; L.rhythm = []; }
   else if (LV ? LV.li === 0 : wi === 0) {
     L.tips.push({ x: 260, text: 'Tippe auf den Bildschirm, um zu springen!' });
     L.obs.push({ type: 'rock', x: 1000, w: 56, h: 44 }); amberArc(940, 180, 110);
@@ -117,24 +119,46 @@ function buildLevel(wi, endless, LV) { // LV = the calendar level spec (or undef
       x = 2200;
     }
   }
-  const n = endless ? 300 : (LV ? LV.segs : th.segs), eggAt = endless ? [-1, -1, -1] : [Math.floor(n * 0.25), Math.floor(n * 0.55), Math.floor(n * 0.85)], cpAt = endless ? [] : [Math.floor(n * 0.35), Math.floor(n * 0.65)], tAt = endless ? -1 : (LV ? (LV.treasure >= 0 ? Math.floor(n * 0.45) : -1) : (wi === 4 ? -1 : Math.floor(n * 0.45)));
-  let segI = 0;
+  const n = endless ? 0 : (LV ? LV.segs : th.segs), eggAt = endless ? [-1, -1, -1] : [Math.floor(n * 0.25), Math.floor(n * 0.55), Math.floor(n * 0.85)], cpAt = endless ? [] : [Math.floor(n * 0.35), Math.floor(n * 0.65)], tAt = endless ? -1 : (LV ? (LV.treasure >= 0 ? Math.floor(n * 0.45) : -1) : (wi === 4 ? -1 : Math.floor(n * 0.45)));
+  let segI = 0, waveMode = null, nextHeart = 11;
   const HARD = ['raptor2', 'hopper2', 'plant', 'meteors', 'crumble', 'bounceUp', 'raptor', 'ptero', 'swoop', 'compy', 'geyser', 'geode', 'pitRock', 'lowRock', 'compyRun', 'sword', 'jellies', 'avalanche'], COMBO = ['pitRock', 'lowRock', 'compyRun', 'meteors', 'hopper2', 'raptor2', 'bounceUp'];
   const NEEDS = { low: 'duck', lowRock: 'duck', swoop: 'duck', geode: 'stomp', wall: 'dash', widegap: 'glide', updraft: 'glide' };
-  const pickPattern = () => { let pool = th.patterns.filter(k => !NEEDS[k] || SK[NEEDS[k]]); const tier = endless ? curTier : (LV ? Math.min(LV.maxTier, 1 + Math.floor(segI * 3 / n)) : 3); const easy = pool.filter(k => !HARD.includes(k)), mid = pool.filter(k => !COMBO.includes(k)); if (tier === 1 && easy.length) pool = easy.filter(k => k !== 'amber').length ? easy.filter(k => k !== 'amber') : easy; else if (tier === 2 && mid.length) pool = mid; return pool[Math.floor(R() * pool.length)]; };
+  const pickPattern = () => { let pool = th.patterns.filter(k => !NEEDS[k] || SK[NEEDS[k]]); const tier = endless ? curTier : (LV ? Math.min(LV.maxTier, 1 + Math.floor(segI * 3 / n)) : 3); const easy = pool.filter(k => !HARD.includes(k)), mid = pool.filter(k => !COMBO.includes(k)); if (tier === 1 && easy.length) pool = easy.filter(k => k !== 'amber').length ? easy.filter(k => k !== 'amber') : easy; else if (tier === 2 && mid.length) pool = mid; if (endless && waveMode) { // endless rhythm: calm breathers, hard waves, chained gauntlets, meteor showers (see step)
+      const base = th.patterns.filter(k => !NEEDS[k] || SK[NEEDS[k]]), sub = f => { const q = base.filter(f); return q.length ? q : null; };
+      if (waveMode === 'calm') pool = sub(k => !HARD.includes(k) && k !== 'hopper' && k !== 'meteor') || pool;
+      else if (waveMode === 'hard') pool = sub(k => HARD.includes(k)) || pool;
+      else if (waveMode === 'gauntlet') pool = sub(k => COMBO.includes(k)) || sub(k => HARD.includes(k)) || pool;
+      else if (waveMode === 'meteor') return th.patterns.includes('meteors') ? 'meteors' : 'meteor';
+    }
+    return pool[Math.floor(R() * pool.length)]; };
   // a smash-with-roar obstacle needs the roar to charge again (3 s): never put two of them closer than that allows
-  const ROAR = ['boulder', 'rockwall'], ROARGAP = 3 * L.speed * 1.15 + 80;
+  const ROAR = ['boulder', 'rockwall'], roarGap = x0 => 3 * L.speed * (endless ? 1.2 + endlessRamp(x0) : 1.15) + 80; // the roar needs 3 s to charge: the faster the run, the further apart smashable rocks must be
   const placeSeg = x0 => {
     let pk = pickPattern();
-    if (ROAR.includes(pk)) { let last = -1e9; for (const o of L.obs) if (o.type === 'boulder' && o.x < x0 + 200) last = Math.max(last, o.x); if (x0 + 60 - last < ROARGAP) { for (let t = 0; t < 12 && ROAR.includes(pk); t++) pk = pickPattern(); if (ROAR.includes(pk)) pk = th.patterns.find(k => !ROAR.includes(k) && (!NEEDS[k] || SK[NEEDS[k]])) || 'amber'; } }
+    if (ROAR.includes(pk)) { let last = -1e9; for (const o of L.obs) if (o.type === 'boulder' && o.x < x0 + 200) last = Math.max(last, o.x); if (x0 + 60 - last < roarGap(x0)) { for (let t = 0; t < 12 && ROAR.includes(pk); t++) pk = pickPattern(); if (ROAR.includes(pk)) pk = th.patterns.find(k => !ROAR.includes(k) && (!NEEDS[k] || SK[NEEDS[k]])) || 'amber'; } }
     return P[pk](x0);
   };
-  for (let i = 0; i < n; i++) {
+  let tierN = 1; // endless: the shown tier keeps counting, the generated difficulty (curTier) stops at ENDLESS_TIER_CAP
+  const step = i => {
     segI = i;
-    if (endless && i > 0 && i % 26 === 0) { curTier++; L.tierX.push(x); }
+    if (endless && i > 0 && i % 26 === 0) { tierN++; curTier = Math.min(tierN, ENDLESS_TIER_CAP); L.tierX.push(x); }
+    let wv = null, modNow = null;
+    if (endless) {
+      if (i > 0 && i % 26 === 0 && tierN >= 3 && tierN % 3 === 0) { // every third tier a modifier runs for about 16 segments
+        const kinds = ['night', 'rush'].concat(L.swim ? [] : ['storm']).concat(th.patterns.includes('meteor') && !L.swim ? ['meteor'] : []);
+        L.mods.push({ kind: kinds[Math.floor(R() * kinds.length)], x0: x, x1: 1e12, tier: tierN });
+      }
+      const am = L.mods[L.mods.length - 1];
+      if (am && i % 26 === 16 && am.tier === tierN && am.x1 > 1e11) am.x1 = x;
+      if (am && x >= am.x0 && x < am.x1) modNow = am.kind;
+      const ph = i % 12; // rhythm: breather (3 segments), then a wave of hard patterns; from tier 6 the wave ends in a gauntlet
+      wv = curTier < 3 ? null : ph >= 9 ? 'calm' : ph === 8 && curTier >= 6 ? 'gauntlet' : ph >= 3 ? 'hard' : null;
+      L.rhythm.push({ x, mode: wv || 'plain' });
+      waveMode = modNow === 'meteor' && wv !== 'calm' && wv !== 'gauntlet' && i % 2 === 0 ? 'meteor' : wv;
+    }
     if (cpAt.includes(i)) { L.cps.push({ x, on: false }); x += 160; }
     if (endless ? (wi >= 3 && wi !== 5 && wi !== 6 && wi !== 7 && i % 14 === 7) : (SK.fire && (i === Math.floor(n * 0.33) || i === Math.floor(n * 0.78)))) { L.peppers.push({ x: x - 120, y: GROUND - 60, got: false }); }
-    if (endless ? i % 18 === 11 : (i === Math.floor(n * 0.3) || i === Math.floor(n * 0.72))) { L.hearts.push({ x: x + 150, y: GROUND - 150 - 30 * (i % 2), got: false }); if (!L.heartTip) { L.heartTip = 1; L.tips.push({ x: x - 450, text: 'Ein Herz! Spring hoch und sammle es – dann bekommst du ein Leben zurück.' }); } }
+    if (endless ? (i >= nextHeart && wv !== 'hard' && wv !== 'gauntlet' && (nextHeart = i + 18 + 4 * (curTier - 1), true)) : (i === Math.floor(n * 0.3) || i === Math.floor(n * 0.72))) { L.hearts.push({ x: x + 150, y: GROUND - 150 - 30 * (i % 2), got: false }); if (!L.heartTip) { L.heartTip = 1; L.tips.push({ x: x - 450, text: 'Ein Herz! Spring hoch und sammle es – dann bekommst du ein Leben zurück.' }); } }
     let w;
     if (i === eggAt[0]) {
       if (wi === 0) L.tips.push({ x: x - 1200, text: 'Da oben glänzt ein Ei! Spring auf die Plattformen!' });
@@ -167,10 +191,20 @@ function buildLevel(wi, endless, LV) { // LV = the calendar level spec (or undef
       w = 820;
     } else {
       w = placeSeg(x);
-      if (endless && curTier >= 4 && R() < 0.4) { x += w + 170; w = placeSeg(x); } // doubled-up dangers
+      if (endless && wv === 'gauntlet') { for (let g = 0; g < 2; g++) { x += w + 200; w = placeSeg(x); } } // three combos in a row, each needs its own move
+      else if (endless && curTier >= 4 && wv !== 'calm' && R() < 0.4) { x += w + 170; w = placeSeg(x); } // doubled-up dangers
+      if (modNow === 'rush') amberRow(x + w + 30, 3); // tempo burst: the extra speed pays in amber
     }
-    x += w + (260 + R() * 200) * (endless ? Math.max(0.6, 1 - 0.07 * (curTier - 1)) : (LV ? 0.82 + 0.1 * Math.min(1, (dayN - 1) / 12) : 1));
+    x += w + (260 + R() * 200) * (endless ? Math.max(0.6, 1 - 0.07 * (curTier - 1)) * (wv === 'calm' ? 1.25 : wv === 'hard' || wv === 'gauntlet' ? 0.85 : 1) : (LV ? 0.82 + 0.1 * Math.min(1, (dayN - 1) / 12) : 1));
+  };
+  if (endless) { // endless runs have no end: segments are generated on demand, a few screens ahead of the player (see updatePlay)
+    let si = 0; L.genX = 0;
+    L.more = upTo => { while (x < upTo) step(si++); L.genX = x; };
+    L.more(x + 4000);
+    L.gateX = 1e9;
+    return L;
   }
+  for (let i = 0; i < n; i++) step(i);
   L.eggs.sort((a, b) => a.k - b.k);
   L.ambTotal = L.amb.length;
   x += 300;

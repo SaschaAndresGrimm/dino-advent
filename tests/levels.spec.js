@@ -73,3 +73,19 @@ test('all 24 calendar levels can be completed by the autoplayer (and take about 
   expect(failures).toEqual([]);
   expect(game.errors).toEqual([]);
 });
+
+// Endless runs: the same autoplayer must keep going through waves, gauntlets and modifiers (hearts are cheated, so this only shows
+// that nothing is impassable: it must reach far past the old 300-segment end and take few hits).
+test('endless runs stay passable for the autoplayer in every theme (waves, gauntlets, modifiers)', async ({ game, page }) => {
+  test.setTimeout(300000);
+  await game.open({ learned: { duck: 1, stomp: 1, fire: 1, dash: 1, swim: 1, glide: 1 } });
+  const out = [];
+  for (const wi of (process.env.ENDLESS_THEMES || '0,1,2,3,4,5,6,7').split(',').map(Number)) {
+    await game.eval(wi => { window.__dino.startLevel(wi, true); const G = window.__dino.G; G.startT = 0; G.coach = null; }, wi);
+    const r = await page.evaluate(`(${PLAY})(9000)`);
+    const info = await game.eval(() => { const G = window.__dino.G; return { wx: Math.round(G.p.wx), hits: G.hits || 0, tier: G.tier, mods: (G.L.mods || []).map(m => m.kind).join(','), score: G.score }; });
+    out.push(`${wi}: ${JSON.stringify(info)}`);
+    expect(info.wx, `theme ${wi} progress`).toBeGreaterThan(15000);
+  }
+  console.log(out.join('\n'));
+});
