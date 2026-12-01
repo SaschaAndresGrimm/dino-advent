@@ -6,6 +6,8 @@ test.use({ serviceWorkers: 'allow' });
 test('the installed copy starts offline, entirely from one cache', async ({ page, context }) => {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
+  // From 1 Dec the real date makes a candle due, which would open the candle scene instead of the map.
+  await page.addInitScript(() => { try { localStorage.setItem('olisDinoRettung.v1', JSON.stringify({ candles: 4 })); } catch (e) {} });
   await page.goto('/');
   await page.waitForFunction(() => window.__dino);
   await page.waitForFunction(() => !!navigator.serviceWorker.controller); // installed and in control
