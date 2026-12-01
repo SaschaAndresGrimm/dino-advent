@@ -513,6 +513,29 @@ test('dash tutorial: the coach starts the dash close enough to smash the first w
   for (const k of ['normal', 'early']) { expect(r[k].dead).toBe(true); expect(r[k].gap).toBeGreaterThanOrEqual(150); expect(r[k].gap).toBeLessThanOrEqual(300); }
 });
 
+test('stomping critters: squish sound climbs with the chain, resets on the ground, flies off with a whistle', async ({ game }) => {
+  await game.open({});
+  const r = await game.eval(() => {
+    const d = window.__dino; d.startLevel(1); const G = d.G, L = G.L, p = G.p; G.startT = 0; p.inv = 0; G.stopped = true;
+    L.obs.length = 0; L.pits.length = 0; L.plats.length = 0; p.wx = 5000;
+    const calls = []; const orig = { squish: SFX.squish, flyoff: SFX.flyoff, stomp: SFX.stomp, oof: SFX.oof };
+    SFX.squish = (k, c) => calls.push([k, c]); SFX.flyoff = () => calls.push(['fly']); SFX.stomp = () => calls.push(['stomp']); SFX.oof = () => calls.push(['oof']);
+    const hop = (type) => { L.obs.push({ type, x: p.wx + 4, w: 56, h: 60, spd: 0, ph: 0, hp: 0, alpha: 1 }); p.y = GROUND - 70; p.vy = 300; p.onGround = false; for (let i = 0; i < 8; i++) d.updatePlay(1 / 60); };
+    hop('compy'); hop('hopper'); hop('compy'); const chain = G.stompChain, calls0 = calls.slice();
+    const pops = (G.pops || []).map(q => q.text).join('|'); G.cam = p.wx - 270; // the critters lie flat in front of the camera, then tumble away
+    for (let i = 0; i < 90; i++) { G.cam = p.wx - 270; d.updatePlay(1 / 60); }
+    const flyOn = calls.filter(c => c[0] === 'fly').length; calls.length = 0;
+    // a critter that Rex has long left behind makes no whistle
+    L.obs.push({ type: 'compy', x: p.wx - 600, w: 56, h: 60, spd: 0, ph: 0, hp: 0, alpha: 1, flat: 0.02 }); G.cam = p.wx - 270; for (let i = 0; i < 5; i++) d.updatePlay(1 / 60); const flyOff = calls.filter(c => c[0] === 'fly').length; calls.length = 0;
+    p.y = GROUND; p.vy = 0; p.onGround = true; d.updatePlay(1 / 60); const reset = G.stompChain;
+    const first = JSON.stringify(calls0); calls.length = 0; L.obs.push({ type: 'raptor', x: p.wx + 4, w: 56, h: 60, spd: 0, ph: 0, hp: 0, alpha: 1 }); p.stomp = true; p.y = GROUND - 30; p.vy = 800; p.onGround = false; for (let i = 0; i < 3; i++) d.updatePlay(1 / 60);
+    Object.assign(SFX, orig);
+    return { chain, reset, first, flyOn, flyOff, pops, log: JSON.stringify(calls) };
+  });
+  expect(r.first.indexOf('["compy",1]')).toBeGreaterThan(-1); expect(r.first).toContain('["hopper",2]'); expect(r.first).toContain('["compy",3]'); expect(r.flyOn).toBe(3); expect(r.flyOff).toBe(0); expect(r.pops).toContain('Kette ×3');
+  expect(r.chain).toBe(3); expect(r.reset).toBe(0); expect(r.log).toContain('oof'); expect(r.log).not.toContain('stomp'); expect(game.errors).toEqual([]);
+});
+
 test('new enemies and hazards: crumbling steps, bounce mushroom, meteor, hopper and spitting plant', async ({ game }) => {
   await game.open({});
   const r = await game.eval(() => {
