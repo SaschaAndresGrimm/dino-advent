@@ -90,9 +90,16 @@ function frame(now) {
   try { frameBody(now); } catch (e) { frameFailed(e, goodT); }
 }
 // A new release has been installed in the background (index.html sets updateReady): reload at a moment when nothing is going on.
+// The install usually finishes a few seconds after launch, i.e. just after the splash was tapped. Before that tap the reload is
+// invisible (same splash again). After it, the reload remembers the screen and comes straight back to it (resumeAfterUpdate)
+// instead of showing the splash a second time; sound unlocks again on the next tap (every pointerdown calls audio()).
+const RESUME_KEY = 'dinoAdvent.resume';
 function maybeReloadForUpdate() {
-  if (!window.updateReady || !['splash', 'title', 'map'].includes(scene)) return;
+  if (!window.updateReady) return;
+  if (scene === 'splash' && splash.go < 0) { window.updateReady = false; location.reload(); return; }
+  if (!['title', 'map'].includes(scene)) return; // also waits while the egg hatches
   if (dialog || nameOpen() || doorOverlay || parentMode || settingsOpen || fadeT > 0) return;
+  try { sessionStorage.setItem(RESUME_KEY, scene); } catch (e) {}
   window.updateReady = false; location.reload();
 }
 function frameBody(now) {
@@ -135,6 +142,10 @@ function frameBody(now) {
   if (portrait) { buttons = []; ctx.fillStyle = 'rgba(0,0,0,.85)'; ctx.fillRect(0, 0, W, H); otxt('Bitte das Tablet quer halten!', W / 2, H / 2, 44, '#ffd34d', '#000', 8); }
   ctx.restore();
 }
+(() => { // back from an update reload: skip the splash and fade into the screen the player was on
+  let s = null; try { s = sessionStorage.getItem(RESUME_KEY); sessionStorage.removeItem(RESUME_KEY); } catch (e) {}
+  if (s === 'title' || s === 'map') go(s);
+})();
 requestAnimationFrame(frame);
 
 // debug hook for testing in the browser console
