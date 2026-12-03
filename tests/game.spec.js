@@ -105,20 +105,21 @@ test('shop: select to preview, buy only with enough amber, then equip and persis
   await game.open({ amber: 200 });
   await game.eval(() => window.__dino.go('shop'));
   await page.waitForTimeout(300);
+  const tap = async (x, y) => { await page.mouse.click(x, y); await page.waitForTimeout(80); }; // a frame between taps (buttons register while drawing)
   const card = j => [440 + (j % 4) * 126 + 59, 168 + Math.floor(j / 4) * 96 + 44];  // item card centres (logical px)
   const buy = [440 + 248, 402 + 28];                                                  // the confirm button
   const yes = [480 + 85, 330 + 23];                                                  // 'Ja, kaufen!' in the confirmation
-  await page.mouse.click(...card(1)); await page.mouse.click(...buy);               // Blau (120): asks first, nothing is bought yet
+  await tap(...card(1)); await tap(...buy);               // Blau (120): asks first, nothing is bought yet
   expect(await game.eval(() => window.__dino.save.amber)).toBe(200);
-  await page.mouse.click(...yes);
+  await tap(...yes);
   let r = await game.eval(() => ({ amber: window.__dino.save.amber, skin: window.__dino.save.equip.skin, owned: window.__dino.save.owned.skin }));
   expect(r).toEqual({ amber: 80, skin: 1, owned: [0, 1] });
-  await page.mouse.click(...card(3)); await page.mouse.click(...buy);               // Gold (600): too expensive
+  await tap(...card(3)); await tap(...buy);               // Gold (600): too expensive
   r = await game.eval(() => ({ amber: window.__dino.save.amber, skin: window.__dino.save.equip.skin }));
   expect(r).toEqual({ amber: 80, skin: 1 });
-  await page.mouse.click(...card(4)); await page.mouse.click(...buy);               // a calendar gift cannot be bought
+  await tap(...card(4)); await tap(...buy);               // a calendar gift cannot be bought
   expect(await game.eval(() => window.__dino.save.equip.skin)).toBe(1);
-  await page.mouse.click(...card(0)); await page.mouse.click(...buy);               // an owned item is equipped for free
+  await tap(...card(0)); await tap(...buy);               // an owned item is equipped for free
   expect(await game.eval(() => window.__dino.save.equip.skin)).toBe(0);
   const stored = await page.evaluate(k => JSON.parse(localStorage.getItem(k)), KEY);
   expect(stored.equip.skin).toBe(0);
@@ -126,7 +127,7 @@ test('shop: select to preview, buy only with enough amber, then equip and persis
 });
 
 test('shop: hats and jackets per boy, Chili items, Goetti vouchers', async ({ game, page }) => {
-  await game.open({ amber: 1000 });
+  await game.open({ amber: 1900 });
   // Buttons are registered while drawing, so give the game a frame or two between taps (slow CI runners need it).
   const tap = async (x, y) => { await page.mouse.click(x, y); await page.waitForTimeout(80); };
   await game.eval(() => window.__dino.go('shop'));
@@ -135,7 +136,7 @@ test('shop: hats and jackets per boy, Chili items, Goetti vouchers', async ({ ga
   const buy = [688, 438], yes = [565, 353], oliBtn = [562, 438], fabioBtn = [814, 438];
   await tap(...tab(3)); await tap(...card(2)); await tap(...buy); await tap(...yes); // Blau jacket, 150
   let r = await game.eval(() => { const s = window.__dino.save; return { amber: s.amber, owned: s.owned.jacket, oli: s.equip.jacket, fabio: s.equip.fabioJacket }; });
-  expect(r).toEqual({ amber: 850, owned: [0, 1, 2], oli: 0, fabio: 1 }); // bought, but nobody wears it yet
+  expect(r).toEqual({ amber: 1750, owned: [0, 1, 2], oli: 0, fabio: 1 }); // bought, but nobody wears it yet
   await tap(...fabioBtn);
   expect(await game.eval(() => window.__dino.save.equip.fabioJacket)).toBe(2);
   await tap(...tab(2)); await tap(...card(1)); await tap(...buy); await tap(...yes); // Mütze, 150
@@ -144,15 +145,15 @@ test('shop: hats and jackets per boy, Chili items, Goetti vouchers', async ({ ga
   expect(r.hat).toBe(1); expect(r.fabioHat).toBe(0);
   await tap(...tab(4)); await tap(...card(1)); await tap(...buy); await tap(...yes); // Schleife, 80
   expect(await game.eval(() => window.__dino.save.equip.chili)).toBe(1);
-  await tap(...tab(5)); await tap(...card(0)); await tap(...buy); await tap(...yes); // Velotour, 600
+  await tap(...tab(5)); await tap(...card(0)); await tap(...buy); await tap(...yes); // Velotour, 1500
   r = await game.eval(() => { const s = window.__dino.save; return { amber: s.amber, wish: s.owned.wish }; });
   expect(r).toEqual({ amber: 20, wish: [0] });
   await page.waitForTimeout(200);
   expect(game.errors).toEqual([]);
 });
 
-test('shop: Europa-Park voucher costs 2500 and opens its card', async ({ game, page }) => {
-  await game.open({ amber: 2700 });
+test('shop: Europa-Park voucher costs 6000 and opens its card', async ({ game, page }) => {
+  await game.open({ amber: 6200 });
   const tap = async (x, y) => { await page.mouse.click(x, y); await page.waitForTimeout(80); };
   await game.eval(() => window.__dino.go('shop'));
   await page.waitForTimeout(300);

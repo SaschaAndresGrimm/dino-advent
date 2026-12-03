@@ -405,10 +405,10 @@ const JACKETS = [
 const CHILI_ITEMS = [{ n: 'Ohne', cost: 0 }, { n: 'Schleife', cost: 80, k: 'bow' }, { n: 'Halstuch', cost: 120, k: 'scarf' }, { n: 'Mini-Mütze', cost: 150, k: 'santa' }, { n: 'Sonnenbrille', cost: 200, k: 'glasses' }, { n: 'Rucksack', cost: 250, k: 'pack' }, { n: 'Blumenkranz', cost: 300, k: 'flowers' }];
 // Götti's vouchers: real outings, bought once with the shared amber and redeemed with Götti
 const WISHES = [
-  { n: 'Velotour', cost: 600, text: 'eine grosse Velotour mit Götti', icon: (x, y, k) => drawBike(x, y + 30 * k, 0.62 * k) },
-  { n: 'Fischen', cost: 900, text: 'einen Tag Fischen mit Götti', icon: (x, y, k) => drawRod(x, y + 8 * k, 0.8 * k, T * 3) },
-  { n: 'Dino-Museum', cost: 1200, text: 'einen Ausflug ins Dino-Museum mit Götti', icon: (x, y, k) => drawTrike(x - 2 * k, y + 22 * k, 0.62 * k, '#c98f5a', 0, false) },
-  { n: 'Europa-Park', cost: 2500, text: 'eine Reise in den Europa-Park mit Götti', icon: (x, y, k) => drawCoaster(x, y + 4 * k, 0.9 * k) },
+  { n: 'Velotour', cost: 1500, text: 'eine grosse Velotour mit Götti', icon: (x, y, k) => drawBike(x, y + 30 * k, 0.62 * k) },
+  { n: 'Fischen', cost: 2500, text: 'einen Tag Fischen mit Götti', icon: (x, y, k) => drawRod(x, y + 8 * k, 0.8 * k, T * 3) },
+  { n: 'Dino-Museum', cost: 3500, text: 'einen Ausflug ins Dino-Museum mit Götti', icon: (x, y, k) => drawTrike(x - 2 * k, y + 22 * k, 0.62 * k, '#c98f5a', 0, false) },
+  { n: 'Europa-Park', cost: 6000, text: 'eine Reise in den Europa-Park mit Götti', icon: (x, y, k) => drawCoaster(x, y + 4 * k, 0.9 * k) },
 ];
 function rgbStr(hex) { return `${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)}`; }
 function fireOf(i) { const f = FIRES[i] || FIRES[0]; if (!f.rainbow) return f; const h = (T * 90) % 360, a = hslHex(h, 100, 78), b = hslHex(h, 100, 56), c = hslHex(h, 100, 36); return Object.assign({}, f, { a: rgbStr(a), b: rgbStr(b), c: rgbStr(c), fl: [hslHex(h, 100, 94), a, b], ball: b, glow: rgbStr(b) }); }
