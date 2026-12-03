@@ -73,4 +73,17 @@ test('a freshly installed release reloads the game only at a quiet moment', asyn
   await page.waitForEvent('load', { timeout: 4000 });
   await page.waitForFunction(() => window.__dino);
   expect(await page.evaluate(() => window.__marker)).toBeUndefined();
+  expect(await game.eval(() => window.__dino.scene)).toBe('map'); // comes back to the map, not to the splash a second time
+  await page.reload(); await page.waitForFunction(() => window.__dino); // the resume note is used once: a normal launch shows the splash
+  expect(await game.eval(() => window.__dino.scene)).toBe('splash');
+});
+
+test('an update ready before the first tap reloads at once and keeps the splash', async ({ game, page }) => {
+  await game.open();
+  await game.eval(() => { window.__marker = 1; window.__dino.go('splash'); });
+  await page.evaluate(() => { window.updateReady = true; });
+  await page.waitForEvent('load', { timeout: 4000 });
+  await page.waitForFunction(() => window.__dino);
+  expect(await page.evaluate(() => window.__marker)).toBeUndefined();
+  expect(await game.eval(() => window.__dino.scene)).toBe('splash');
 });
