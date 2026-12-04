@@ -25,7 +25,7 @@ function startLevel(arg, endless) { // endless: arg = theme index. otherwise arg
   go('play');
   const LV = endless ? null : LEVELS[arg], wi = endless ? arg : LV.wi;
   const L = buildLevel(wi, !!endless, LV);
-  G = { L, wi, li: endless ? -1 : arg, sk: skillsFor(endless ? null : arg, wi), cam: 0, t: 0, startT: 1.6, stopped: false, overlay: null, shake: 0, tip: null, eggsGot: [false, false, false], amber: 0,
+  G = { L, wi, li: endless ? -1 : arg, sk: skillsFor(endless ? progressLi() : arg, wi), cam: 0, t: 0, startT: 1.6, stopped: false, overlay: null, shake: 0, tip: null, eggsGot: [false, false, false], amber: 0,
     p: { wx: 200, y: GROUND, vy: 0, onGround: true, jumps: 0, coyote: 0, inv: 0, roarT: 0, roarCd: 0, hearts: endless ? 3 : MAX_HEARTS, ph: 0, duck: false, stomp: false, spin: 1, fireT: 0, fireCd: 0, breathT: 0, roarMax: 3 },
     duckHeld: null, fireballs: [], flames: [],
     chili: { wx: 95, y: GROUND, ph: 0, dig: null, digT: 0 }, cp: 200, rings: [], trail: { x: [], y: [], pl: [] }, fol: newFollowers(),
@@ -194,6 +194,7 @@ function endRun() {
   }, 1300);
 }
 function resetSecretPepper(L) { for (const pp of L.peppers) if (pp.sec && L.secret && L.secret.state === 'idle') pp.got = false; } // the Kiwi pepper must be there again after a respawn
+function resetSky(L) { for (const o of L.obs) if (o.high && !o.dead && !o.scared) o.x = o.x0; } // a high pterosaur is only placed safely if it starts from its own spot again
 function solidX(x) { for (let k = 0; k < 4; k++) { const q = G.L.pits.find(q => x > q.x - 60 && x < q.x + q.w + 60); if (!q) break; x = q.x + q.w + 70; } return x; } // a treasure never lands over a pit (Rex runs on the ground to grab it), so move it past the far edge
 function openSecret(sc) { // a treasure's hiding place was found: it pops out and flies to where Rex can grab it
   const gs = G, L = gs.L, p = gs.p, tr = L.treasure; if (!sc || sc.state !== 'idle' || !tr) return;
@@ -283,7 +284,7 @@ function pitFall() {
   while (!supported(L, nx) && guard++ < 30) nx -= 40;
   nx = safeSpawn(nx);
   p.wx = nx; p.y = GROUND; p.vy = 0; G.chili.wx = nx - 145; resetTrail(); G.startT = 1.4;
-  resetCrumble(L); resetSecretPepper(L); hurt(true); p.inv = 3;
+  resetCrumble(L); resetSecretPepper(L); resetSky(L); hurt(true); p.inv = 3;
 }
 function retry() {
   for (const k in mus.saved) if (isBossKey(k)) delete mus.saved[k]; // every boss attempt starts the theme from the top
@@ -292,7 +293,7 @@ function retry() {
   const fk = G.bossStarted ? 'b' + (G.bossCp || 0) : String(G.cp); G.fails = G.fails || {}; G.fails[fk] = (G.fails[fk] || 0) + 1;
   if (G.fails[fk] >= 2 && !G.endless && !G.shield) { G.shield = true; G.fails[fk] = 0; setTimeout(() => { if (G && scene === 'play') toast('Chili schenkt dir einen Schutzschild!', '#9fd3ff'); }, 700); }
   G.overlay = null; p.hearts = G.maxH; p.inv = 2; p.wx = G.bossStarted ? G.cp : safeSpawn(G.cp); p.y = GROUND; p.vy = 0; p.roarCd = 0; p.stomp = false; p.spin = 1; G.duckHeld = null; G.fireballs = []; G.flames = [];
-  G.chili.wx = p.wx - 145; G.chili.dig = null; resetTrail(); resetCrumble(L); resetSecretPepper(L);
+  G.chili.wx = p.wx - 145; G.chili.dig = null; resetTrail(); resetCrumble(L); resetSecretPepper(L); resetSky(L);
   for (const s of L.spots) if (s.state === 'dig') s.state = 'idle';
   for (const o of L.obs) if ((o.type === 'raptor' || o.type === 'ptero' || o.type === 'compy' || o.type === 'hopper' || o.type === 'seed') && o.x > G.cp - 300 && o.x < G.cp + 700) o.dead = true;
   if (G.bossStarted && !G.golden && !G.bossDone) { p.wx = L.bossX; G.chili.wx = p.wx - 90; resetTrail(); G.boss = newBoss(G.bossCp || 0); G.stopped = true; for (const o of L.obs) if (o.minion) o.dead = true; if (G.boss.phase > 0) startBossPhase(G.boss); }

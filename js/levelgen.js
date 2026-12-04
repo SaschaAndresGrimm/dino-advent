@@ -5,9 +5,11 @@
 // =====================================================================
 function endlessRamp(wx) { return 0.7 * clamp((wx - 200) / 50000, 0, 1) + 0.5 * (1 - Math.exp(-Math.max(0, wx - 50200) / 80000)); } // endless speed bonus: +70% by 50 000 px, then a slow climb towards +120%
 const ENDLESS_TIER_CAP = 8; // generated difficulty (gaps, patterns, enemy speed) stops rising here
+const SKY_Y = 112; // high pterosaur: a run or a single jump passes underneath, a double jump or a glide runs into it
+const SKY_AVOID = ['pad', 'updraft', 'hopper', 'geode', 'geyser', 'low', 'wall']; // things that ask for height (or throw Rex up) keep high pterosaurs away
 function buildLevel(wi, endless, LV) { // LV = the calendar level spec (or undefined for endless runs)
-  const th = WORLDS[wi], R = rng(endless ? (dailySeed ? dailySeed * 8 + wi : (Date.now() & 0xffffff) + wi) : (LV ? 777 + LV.li * 1013 + 91 : 777 + wi * 1013));
-  const dayN = LV ? LV.day : 99, first = LV ? LV.sub === 0 : true, SK = skillsFor(LV ? LV.li : null, wi), bossKind = LV ? LV.boss : null;
+  const th = WORLDS[wi], seed = endless ? (dailySeed ? dailySeed * 8 + wi : (Date.now() & 0xffffff) + wi) : (LV ? 777 + LV.li * 1013 + 91 : 777 + wi * 1013), R = rng(seed);
+  const dayN = LV ? LV.day : 99, first = LV ? LV.sub === 0 : true, SK = skillsFor(LV ? LV.li : endless ? progressLi() : null, wi), bossKind = LV ? LV.boss : null;
   const L = { wi, li: LV ? LV.li : -1, speed: th.speed * (LV ? LV.speedMul : 1), swim: !!th.swim, bossKind, pits: [], obs: [], amb: [], plats: [], eggs: [], spots: [], tips: [], cps: [], coach: [], seen: {}, peppers: [], hearts: [] };
   const amberRow = (x, n, y = GROUND - 45, dx = 48) => { for (let i = 0; i < n; i++) L.amb.push({ x: x + i * dx, y, got: false }); };
   const amberArc = (x, w, peak) => { const n = Math.max(3, Math.floor(w / 45)); for (let i = 0; i <= n; i++) { const u = i / n; L.amb.push({ x: x + u * w, y: GROUND - 60 - 4 * peak * u * (1 - u), got: false }); } };
@@ -24,7 +26,7 @@ function buildLevel(wi, endless, LV) { // LV = the calendar level spec (or undef
     boulder: x => { L.obs.push({ type: 'boulder', x: x + 60, w: 110, h: 160 }); return 140; },
     plat: x => { const y = GROUND - 125; L.plats.push({ x, y, w: 240 }); amberRow(x + 30, 4, y - 40); if (R() < 0.5) L.obs.push({ type: 'rock', x: x + 120, w: 56, h: 44 }); return 260; },
     ptero: x => { firstTip('ptero', x - 1200, 'Flugsaurier! Lieber unten bleiben – oder brüllen!'); const by = GROUND - 165; L.obs.push({ type: 'ptero', x: x + 80, y: by, baseY: by, spd: 160, ph: R() * 6, alpha: 1 }); amberRow(x - 40, 4); return 160; },
-    icicle: x => { firstTip('icicle', x - 1200, 'Eiszapfen! Spring über das Eis – oder spuck Feuer, wenn du ein Chili hast!'); L.obs.push({ type: 'icicle', x: x + 60, y: 120, vy: 0, state: 'hang' }); return 140; },
+    icicle: x => { firstTip('icicle', x - 1200, SK.fire ? 'Eiszapfen! Spring über das Eis – oder spuck Feuer, wenn du ein Chili hast!' : 'Eiszapfen! Spring über das Eis!'); L.obs.push({ type: 'icicle', x: x + 60, y: 120, vy: 0, state: 'hang' }); return 140; },
     low: x => { firstTip('low', x - 1200, wi === 0 ? null : 'Da hängt etwas tief! DUCKEN gedrückt halten!'); L.obs.push({ type: 'low', x: x + 70, w: 150 }); amberRow(x - 10, 4, GROUND - 30, 45); return 180; },
     compy: x => { firstTip('compy', x - 1200, wi === 0 ? null : 'Kompsis! Die haben keine Angst vorm Brüllen – spring drauf!'); for (let i = 0; i < 3; i++) L.obs.push({ type: 'compy', x: x + 80 + i * 75, spd: 150 + wi * 15 + (curTier - 1) * 8, ph: i, alpha: 1 }); return 320; },
     geode: x => { firstTip('geode', x - 1200, 'Ein Bernstein-Stein! Spring hoch und drück STAMPF!'); L.obs.push({ type: 'geode', x: x + 60 }); return 140; },
@@ -157,7 +159,7 @@ function buildLevel(wi, endless, LV) { // LV = the calendar level spec (or undef
       waveMode = modNow === 'meteor' && wv !== 'calm' && wv !== 'gauntlet' && i % 2 === 0 ? 'meteor' : wv;
     }
     if (cpAt.includes(i)) { L.cps.push({ x, on: false }); x += 160; }
-    if (endless ? (wi >= 3 && wi !== 5 && wi !== 6 && wi !== 7 && i % 14 === 7) : (SK.fire && (i === Math.floor(n * 0.33) || i === Math.floor(n * 0.78)))) { L.peppers.push({ x: x - 120, y: GROUND - 60, got: false }); }
+    if (endless ? (SK.fire && wi >= 3 && wi !== 5 && wi !== 6 && wi !== 7 && i % 14 === 7) : (SK.fire && (i === Math.floor(n * 0.33) || i === Math.floor(n * 0.78)))) { L.peppers.push({ x: x - 120, y: GROUND - 60, got: false }); }
     if (endless ? (i >= nextHeart && wv !== 'hard' && wv !== 'gauntlet' && (nextHeart = i + 18 + 4 * (curTier - 1), true)) : (i === Math.floor(n * 0.3) || i === Math.floor(n * 0.72))) { L.hearts.push({ x: x + 150, y: GROUND - 150 - 30 * (i % 2), got: false }); if (!L.heartTip) { L.heartTip = 1; L.tips.push({ x: x - 450, text: 'Ein Herz! Spring hoch und sammle es – dann bekommst du ein Leben zurück.' }); } }
     let w;
     if (i === eggAt[0]) {
@@ -197,9 +199,33 @@ function buildLevel(wi, endless, LV) { // LV = the calendar level spec (or undef
     }
     x += w + (260 + R() * 200) * (endless ? Math.max(0.6, 1 - 0.07 * (curTier - 1)) * (wv === 'calm' ? 1.25 : wv === 'hard' || wv === 'gauntlet' ? 0.85 : 1) : (LV ? 0.82 + 0.1 * Math.min(1, (dayN - 1) / 12) : 1));
   };
+  // High pterosaurs (against flying over everything): added after the segments, with their own random stream, so the layout
+  // itself stays exactly as it was. Endless runs from tier 2, story levels from the day gliding is taught; never under water.
+  const S = rng(seed + 5003);
+  let skyAt = LV && first ? 4200 : 2600;
+  const skyOk = (e, sx) => { // e = where Rex meets it; nothing around there may need height
+    const near = (x0, w = 0) => x0 + w > e - 420 && x0 < e + 380;
+    const calm = at => { for (let k = (L.rhythm || []).length - 1; k >= 0; k--) if (L.rhythm[k].x <= at) return L.rhythm[k].mode === 'calm'; return false; };
+    return !(calm(e) || calm(sx) || L.plats.some(q => near(q.x, q.w)) || L.pits.some(q => q.w > 200 && near(q.x, q.w)) || L.obs.some(o => SKY_AVOID.includes(o.type) && near(o.x)) ||
+      L.eggs.some(q => near(q.x)) || L.spots.some(q => near(q.x)) || (L.secret && near(L.secret.x)) || (L.mods || []).some(m => m.kind === 'storm' && near(m.x0, m.x1 - m.x0))); // storm gusts lift a single jump
+  };
+  const skyPass = end => {
+    if (L.swim || !(endless || SK.glide)) return;
+    if (endless) { if (!L.tierX.length) return; skyAt = Math.max(skyAt, L.tierX[0] + 600); }
+    while (skyAt < end) {
+      const e = skyAt, v = L.speed * (1 + (endless ? endlessRamp(e) : 0.1 * clamp(e / L.gateX, 0, 1)));
+      const sx = e + 760 * 160 / (v + 160); // it starts flying when Rex is 760 px away, so it spawns a bit behind the meeting point
+      const crowded = !L.seen.skyptero && L.tips.some(t => Math.abs(t.x - (e - 1200)) < 900); // the first one's hint must not be overwritten at once
+      if (crowded || !skyOk(e, sx)) { skyAt += 160; continue; }
+      L.obs.push({ type: 'ptero', x: sx, x0: sx, y: SKY_Y, baseY: SKY_Y, spd: 160, ph: S() * 6, alpha: 1, high: true });
+      firstTip('skyptero', e - 1200, 'Ein Flugsaurier ganz oben! Spring nur einmal!');
+      const tier = endless ? 1 + L.tierX.filter(t => t <= e).length : 0;
+      skyAt += (endless ? Math.max(2200, 3400 - 300 * (tier - 2)) : 4000) + S() * 1200;
+    }
+  };
   if (endless) { // endless runs have no end: segments are generated on demand, a few screens ahead of the player (see updatePlay)
     let si = 0; L.genX = 0;
-    L.more = upTo => { while (x < upTo) step(si++); L.genX = x; };
+    L.more = upTo => { while (x < upTo) step(si++); L.genX = x; skyPass(x - 900); }; // 900 px behind the front everything nearby exists
     L.more(x + 4000);
     L.gateX = 1e9;
     return L;
@@ -209,5 +235,6 @@ function buildLevel(wi, endless, LV) { // LV = the calendar level spec (or undef
   L.ambTotal = L.amb.length;
   x += 300;
   if (endless) L.gateX = 1e9; else if (bossKind) { L.bossX = x + 200; L.gateX = L.bossX + 1300; } else L.gateX = x + 500;
+  skyPass((bossKind ? L.bossX : L.gateX) - 900);
   return L;
 }
