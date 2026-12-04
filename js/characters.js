@@ -160,8 +160,8 @@ function drawRex(x, y, s, ph, jaw, o = {}) {
   ctx.scale(1 + sq * 0.8, 1 - sq);
   const body = vgrad(-125, -30, shade(b0, 1.32), b0, shade(b0, 0.66)), dark = vgrad(-80, 0, d0, shade(d0, 0.6)), belly = vgrad(-66, -40, shade(belly0, 1.08), shade(belly0, 0.92));
   ctx.translate(0, o.air ? 0 : -Math.abs(Math.sin(ph)) * 3);
-  if (o.duck) { rexCrouchLeg(-12, dark, '#12482a'); ctx.translate(0, DUCK_DY); ctx.rotate(DUCK_ROT); }
-  else { if (o.stomp) ctx.scale(0.95, 1.06); rexLeg(-6, ph + Math.PI, dark, '#12482a', o.air, true); }
+  if (o.duck) { rexCrouchLeg(-12, dark, shade(d0, 0.6)); ctx.translate(0, DUCK_DY); ctx.rotate(DUCK_ROT); }
+  else { if (o.stomp) ctx.scale(0.95, 1.06); rexLeg(-6, ph + Math.PI, dark, shade(d0, 0.6), o.air, true); }
   const tw = Math.sin(ph * 0.5 - 0.9) * 5 - vyn * 8; // tail lags the body and lifts when falling
   // tail: thick at the hips, tapering to a tip
   ctx.fillStyle = body; ctx.beginPath(); ctx.moveTo(-14, -90); ctx.bezierCurveTo(-60, -92, -100, -80, -132, -58 + tw); ctx.bezierCurveTo(-100, -60, -60, -46, -14, -40); ctx.closePath(); ctx.fill();
@@ -738,7 +738,7 @@ function drawPortrait(who, cx, cy, r, still) {
   ctx.fillStyle = bg; ctx.fill(); ctx.clip();
   if (who === 'goetti') { drawGoettiHead(cx, cy + r * 0.03, r * 0.58); }
   else if (who === 'chili') { const s = r / 26; drawChili(cx - 10 * s, cy + 30 * s, s, still ? 0 : T * 3); }
-  else if (who === 'rex') { const s = r / 42; drawRex(cx - 88 * s, cy + 104 * s, s * 0.95, 0, 0.3 + 0.2 * Math.sin(T * 8)); }
+  else if (who === 'rex') { const s = r / 42, sk = SKINS[save.equip.skin] || SKINS[0]; drawRex(cx - 88 * s, cy + 104 * s, s * 0.95, 0, 0.3 + 0.2 * Math.sin(T * 8), { body: sk.body, dark: sk.dark, belly: sk.belly, rainbow: sk.rainbow }); }
   else if (who === 'mami' || who === 'papi') { const s = r / 34; drawLongneck(cx - 72 * s, cy + 146 * s, s, who === 'mami' ? '#b07cc6' : '#4f8fd6', T * 2); }
   else if (who === 'kiwi') { const s = r / 22; drawKiwi(cx - 16 * s, cy + 22 * s, s, T * 6); }
   else if (who === 'oli') { const k = r / 21; ctx.save(); ctx.translate(cx - 8 * k, cy + 44 * k); ctx.scale(k, k); drawOli(0, 0, 0.5, null, { kid: 'oli', hold: true, jacket: save.equip.jacket }); ctx.restore(); }
