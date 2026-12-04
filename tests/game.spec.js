@@ -1282,3 +1282,78 @@ test('dialogs with a picture dim the screen and draw the place or boss; the arro
   await page.waitForTimeout(200);
   expect(game.errors).toEqual([]);
 });
+
+test('high pterosaurs: story from day 16 and endless from tier 2, never where height is needed or under water', async ({ game }) => {
+  await game.open();
+  const r = await game.eval(() => {
+    const d = window.__dino, bad = [];
+    const check = (L, name) => { for (const o of L.obs.filter(o => o.high)) {
+      const meet = o.x - 250, near = (x, w = 0) => x + w > meet - 250 && x < meet + 100; // it only starts flying later: Rex meets it about 250 px before its spawn point
+      if (L.plats.some(q => near(q.x, q.w)) || L.pits.some(q => q.w > 200 && near(q.x, q.w)) || L.obs.some(q => ['pad', 'updraft', 'geode', 'low', 'wall'].includes(q.type) && near(q.x))) bad.push(`${name} @${Math.round(o.x)}`);
+    } return L.obs.filter(o => o.high).length; };
+    const story = []; for (let li = 0; li < 24; li++) { d.startLevel(li); story.push(check(d.G.L, 'day ' + (li + 1))); }
+    const endless = [], early = [];
+    for (let wi = 0; wi < 8; wi++) { dailySeed = 4711; d.startLevel(wi, true); dailySeed = 0; const L = d.G.L; L.more(60000); endless.push(check(L, 'theme ' + wi)); early.push(L.obs.filter(o => o.high && o.x < L.tierX[0]).length); }
+    return { bad, story, endless, early };
+  });
+  expect(r.bad).toEqual([]);
+  expect(r.story.slice(0, 15).every(n => n === 0)).toBe(true);
+  expect(r.story.slice(15).every(n => n >= 2), `from day 16: ${r.story.slice(15)}`).toBe(true);
+  expect(r.endless[6]).toBe(0); // under water
+  expect(r.endless.filter((_, i) => i !== 6).every(n => n >= 3), `endless: ${r.endless}`).toBe(true);
+  expect(r.early.every(n => n === 0)).toBe(true);
+});
+
+test('high pterosaurs: running and a single jump pass underneath, a double jump with a glide runs into them', async ({ game }) => {
+  await game.open();
+  const r = await game.eval(() => {
+    const d = window.__dino, hits = { run: 0, hop: 0, fly: 0 };
+    dailySeed = 4711; d.startLevel(0, true); d.G.L.more(60000); const high = d.G.L.obs.find(o => o.high); dailySeed = 0;
+    for (const mode of Object.keys(hits)) for (let at = 100; at <= 800; at += 50) { // distance to the pterosaur at take-off
+      d.startLevel(0, true); const G = d.G, p = G.p, L = G.L; G.startT = 0; G.coach = null; L.more = null; L.pits = []; L.plats = []; L.tips = []; G.holdJump = null;
+      L.obs = [Object.assign({}, high, { x: p.wx + 900 })]; let jumped = false;
+      for (let i = 0; i < 300 && !(G.hits > 0) && L.obs.length; i++) {
+        if (mode !== 'run' && !jumped && L.obs[0].x - p.wx <= at) { d.jump(); jumped = true; if (mode === 'fly') G.holdJump = 'key'; }
+        else if (mode === 'fly' && p.jumps === 1 && p.vy > -50) d.jump();
+        d.updatePlay(1 / 60);
+      }
+      if (G.hits) hits[mode]++;
+    }
+    return hits;
+  });
+  expect(r.run).toBe(0);
+  expect(r.hop).toBe(0);
+  expect(r.fly).toBeGreaterThan(4); // about half of the 15 take-off points; the wing wobble shifts it a little from run to run
+});
+
+test('endless runs only give the skills of the furthest finished level, and no hints about the others', async ({ game }) => {
+  await game.open({ finished: false, lvDone: [1, 1, 1, 1] });
+  const sk = () => game.eval(() => { const d = window.__dino; d.startLevel(0, true); const G = d.G, L = G.L; L.more(200000);
+    return { sk: G.sk, types: [...new Set(L.obs.map(o => o.type))], peppers: L.peppers.length, tips: L.tips.map(t => t.text).join(' ') }; });
+  const early = await sk(); // day 4: only FLITZ so far
+  expect(early.sk).toEqual({ duck: false, stomp: false, dash: true, glide: false, fire: false, swim: false });
+  expect(early.types).not.toContain('low');
+  expect(early.peppers).toBe(0);
+  expect(early.tips).not.toMatch(/DUCKEN|STAMPF|gleit|Feuer/i);
+  await game.eval(() => { window.__dino.save.finished = true; });
+  expect((await sk()).sk).toEqual({ duck: true, stomp: true, dash: true, glide: true, fire: true, swim: false });
+});
+
+test('endless night draws in every theme, also in low-power mode', async ({ game }) => {
+  await game.open();
+  await game.eval(() => { const d = window.__dino; for (const low of [false, true]) { d.lowfx = low; for (let wi = 0; wi < 8; wi++) { d.startLevel(wi, true); const G = d.G; G.startT = 0; G.coach = null; G.modShow = 'night'; G.modA = 1; d.drawPlay(); } } d.lowfx = false; });
+  expect(game.errors).toEqual([]);
+});
+
+test('high pterosaurs: a respawn puts them back, and the daily run does not depend on how the track is generated', async ({ game }) => {
+  await game.open();
+  const r = await game.eval(() => {
+    const d = window.__dino;
+    d.startLevel(15); const G = d.G, o = G.L.obs.find(o => o.high); o.x -= 300; G.p.wx = o.x0; d.retry(); const back = o.x === o.x0;
+    const track = step => { dailySeed = 4711; d.startLevel(0, true); const L = d.G.L; for (let x = step; x <= 60000; x += step) L.more(x); dailySeed = 0; return L.obs.filter(o => o.high && o.x < 55000).map(o => Math.round(o.x)); };
+    return { back, a: track(60000), b: track(700) };
+  });
+  expect(r.back).toBe(true);
+  expect(r.a.length).toBeGreaterThan(5);
+  expect(r.b).toEqual(r.a);
+});

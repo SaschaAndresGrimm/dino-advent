@@ -738,6 +738,7 @@ function drawSky(wi, gx) { // the full-screen sky gradient never changes: paint 
 function drawBackground(wi, cam) {
   const th = WORLDS[wi], gx = GFX[wi];
   drawSky(wi, gx);
+  if (NIGHT > 0) nightSky(NIGHT, wi);
   if (th.stars || wi === 3) { for (let i = 0; i < 80; i++) { ctx.globalAlpha = (wi === 3 ? 0.25 : 0.4) + 0.6 * Math.abs(Math.sin(T * 1.5 + i)); circle(hash(i) * W, hash(i + 99) * 240, hash(i + 5) < 0.15 ? 1.8 : 1.1, '#fff'); } ctx.globalAlpha = 1; }
   if (wi === 2) {
     const g = ctx.createRadialGradient(150, 90, 20, 150, 90, 120); g.addColorStop(0, 'rgba(240,240,220,.35)'); g.addColorStop(1, 'rgba(240,240,220,0)'); ctx.fillStyle = g; ctx.fillRect(30, 0, 240, 210);
@@ -746,13 +747,18 @@ function drawBackground(wi, cam) {
     for (let b = 0; b < 3; b++) { ctx.strokeStyle = `rgba(${b ? '90,255,170' : '90,190,255'},${0.12 + 0.07 * Math.sin(T + b)})`; ctx.lineWidth = 34 - b * 8; ctx.beginPath(); for (let x = -20; x <= W + 20; x += 24) ctx.lineTo(x, 80 + b * 26 + Math.sin(x * 0.01 + T * 0.6 + b) * 25); ctx.stroke(); }
     ctx.restore();
   }
-  drawSun(gx);
+  if (NIGHT < 1) { ctx.save(); ctx.globalAlpha = 1 - NIGHT; drawSun(gx); ctx.restore(); }
+  if (NIGHT > 0) nightMoon(NIGHT, wi, gx);
+  nightTint(NIGHT, wi === 3 ? 0.4 : wi === 6 ? 0.45 : wi === 2 ? 0.56 : 0.64, -20, GROUND + 6, () => drawScenery(wi, cam)); // below that the ground covers it
+}
+function drawScenery(wi, cam) { // everything of the backdrop that stands in front of the sky
+  const th = WORLDS[wi], gx = GFX[wi];
   drawClouds(wi, cam);
   if (wi >= 5) backdropNew(wi, cam); else if (wi === 0 || wi === 3) drawVolcano(740, 345, th.volcS, th.volcCol, wi === 3 ? 1 : 0); // the volcano belongs to the jungle and its own world only
   const Ls = getLayers(wi);
   drawLayer(Ls.far, cam * 0.1);
   drawFarLife(wi, cam);
-  if (wi <= 1) godRays(gx);
+  if (wi <= 1 && NIGHT <= 0) godRays(gx);
   drawLayer(Ls.mid, cam * 0.25);
   ctx.fillStyle = vgrad(330, 440, `rgba(${gx.haze},0)`, `rgba(${gx.haze},${wi === 3 ? 0.12 : 0.22})`); ctx.fillRect(0, 330, W, 110);
   drawLandmarks(wi, cam * 0.5);
@@ -1004,6 +1010,32 @@ function drawFarForeground(wi, cam) {
     const g = ctx.createRadialGradient(0, r * 0.35, r * 0.1, 0, r * 0.35, r); g.addColorStop(0, `rgba(${C},${A})`); g.addColorStop(0.6, `rgba(${C},${A * 0.55})`); g.addColorStop(1, `rgba(${C},0)`);
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, r * 0.35, r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
   }
+}
+// Endless night. The sky is repainted first, with stars and a moon, so those stay behind clouds, mountains and volcano. The
+// landscape and the ground are drawn on a spare canvas, tinted there and laid on top. Platforms, obstacles, Rex and pickups
+// come later and keep their colours, so they stay easy to see.
+function nightSky(a, art) {
+  ctx.globalAlpha = a * (art === 3 ? 0.65 : art === 6 ? 0.7 : 0.94); ctx.fillStyle = vgrad(0, 445, '#050a24', '#15265c', '#38548e'); ctx.fillRect(0, 0, W, H);
+  if (art !== 6) for (let i = 0; i < 70; i++) { ctx.globalAlpha = a * (0.3 + 0.6 * Math.abs(Math.sin(T * 1.5 + i))); circle(hash(i + 7) * W, 8 + hash(i + 131) * 230, hash(i + 11) < 0.15 ? 1.8 : 1.1, '#fff'); }
+  ctx.globalAlpha = 1;
+}
+function nightMoon(a, art, gx) { // where the sun was, so one fades into the other; the ice world has its own moon, the sea none
+  if (art === 2 || art === 6) return;
+  const [x, y] = gx.sun || [190, 100];
+  glow(x, y, 120, '200,220,255', 0.35 * a);
+  ctx.globalAlpha = a; circle(x, y, 33, '#f4f1de'); circle(x - 11, y - 8, 7, 'rgba(120,130,160,.25)'); circle(x + 9, y + 11, 5, 'rgba(120,130,160,.25)'); circle(x + 13, y - 9, 3.5, 'rgba(120,130,160,.25)'); ctx.globalAlpha = 1;
+}
+let nightC = null;
+function nightTint(a, k, y0, y1, draw) { // run draw() with its colours turned towards night (k = strength at full night); only the band y0..y1 it covers is processed
+  if (a <= 0 || LOWFX) { draw(); return; } // low-power mode: drawPlay lays one flat tint over everything instead
+  const main = ctx, w = main.canvas.width, h = main.canvas.height;
+  if (!nightC) nightC = document.createElement('canvas');
+  if (nightC.width !== w || nightC.height !== h) { nightC.width = w; nightC.height = h; }
+  const m = main.getTransform(), top = clamp(Math.floor(m.f + m.d * y0), 0, h - 1), bh = clamp(Math.ceil(m.f + m.d * y1), top + 1, h) - top;
+  const g = nightC.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, top, w, bh); g.setTransform(m);
+  ctx = g;
+  try { draw(); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(9,17,58,${k * a})`; g.fillRect(0, top, w, bh); g.restore(); } finally { ctx = main; }
+  main.save(); main.setTransform(1, 0, 0, 1, 0, 0); main.drawImage(nightC, 0, top, w, bh, 0, top, w, bh); main.restore();
 }
 // per-world colour grade (cool sky, warm ground), a little stronger towards the end of the level
 const GRADE = [['0,60,70,.07', '70,30,0,.07'], ['40,40,90,.06', '120,40,0,.10'], ['90,140,255,.10', '170,120,255,.08'], ['60,0,40,.12', '255,70,0,.12'], ['10,20,90,.14', '255,150,60,.06'], ['0,90,130,.06', '255,170,60,.08'], ['0,120,150,.12', '0,30,110,.16'], ['60,90,160,.08', '120,80,60,.08']];
