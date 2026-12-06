@@ -19,7 +19,8 @@ The game is plain JavaScript in `js/*.js`, loaded by `index.html` (no modules, n
 | `js/playdraw.js` | `drawObstacle`, `drawPlay` and the HUD |
 | `js/screens.js` | Dialogs, name entry, splash, title, intro story, treasure chest |
 | `js/menus.js` | Calendar doors, settings, parent mode, Bestenliste, daily run |
-| `js/mapshop.js` | Schatzkarte, calendar map (`drawMap`), shop |
+| `js/tmap.js` | Schatzkarte (scene `'tmap'`): inked map in three torn pieces, trail, bosses, reveal |
+| `js/mapshop.js` | Calendar map (`drawMap`), shop |
 | `js/book.js` | Dino-Buch: card art, Steckbrief, size lineup |
 | `js/ending.js` | `startEnding` cutscene |
 | `js/candles.js` | Advent candle ceremony (scene `'candles'`), `drawWreath` |
