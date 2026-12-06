@@ -5,7 +5,7 @@
 // =====================================================================
 let scene = 'splash', G = null, fadeT = 0, flashT = 0; // the game opens on a tap-to-start splash: browsers only allow sound after the first touch
 function go(s) {
-  if (s === 'tmap') tmapT = 0;
+  if (s === 'tmap') { tmapT = 0; tmPoke = null; } else if (scene === 'tmap') tmRelease();
   settingsOpen = false;
   if (scene === 'shop' && s !== 'shop' && save.newGifts.length) { save.newGifts = []; writeSave(); }
   scene = s; shopConfirm = null; wishShow = -1; endlessPick = false; doorOverlay = null; parentMode = false; titlePress = 0; fadeT = 1; if (s === 'shop') { shopTab = 0; shopSel = save.equip.skin; shopPage = -1; shopTalk = { t: 4, text: 'Willkommen! Such dir etwas aus.' }; } parts = []; dialog = null; toasts = [];
