@@ -54,7 +54,7 @@ There is no backend, analytics or network call. Progress and nicknames stay in t
 ## Troubleshooting
 | Symptom | Likely cause and fix |
 |---|---|
-| Players see an old version | Normal for one launch: the new release installs in the background and the game reloads itself at the next quiet moment: at once on the untapped splash, otherwise on the title or map, coming straight back to that screen without the splash. Reload once. If it persists, check the deploy job ran and the `_site` `sw.js` has a commit-based cache name |
+| Players see an old version | Normal for one launch: the new release installs in the background. If the splash has not been tapped yet, the game reloads at once; otherwise the new version shows at the next launch (a reload mid-game would cut the music). Close the app completely and open it again. If it persists, check the deploy job ran and the `_site` `sw.js` has a commit-based cache name |
 | Deploy job fails with "Pages not enabled" | Settings → Pages → Source must be GitHub Actions |
 | Progress vanished | Different browser or cleared site data; saves are per browser and per origin. Never rename `olisDinoRettung.v1` |
 | Autoplayer test hangs at `steps:60000` | A level change made it unbeatable for the bot; see [DEVELOPMENT.md](DEVELOPMENT.md#testing) |
