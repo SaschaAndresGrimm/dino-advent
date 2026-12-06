@@ -62,20 +62,17 @@ test('yesterday\'s save is kept as a fallback and used when the main save is los
   expect(await game.eval(() => window.__dino.save.amber)).toBe(77);
 });
 
-test('a freshly installed release reloads the game only at a quiet moment', async ({ game, page }) => {
+test('after the first tap a new release never reloads the page (that would cut the music)', async ({ game, page }) => {
   await game.open();
-  await game.eval(() => { window.__marker = 1; window.__dino.go('map'); });
-  await game.start(0); // in a level: must not reload
-  await page.evaluate(() => { window.updateReady = true; });
-  await page.waitForTimeout(500);
+  await game.eval(() => { window.__marker = 1; window.__dino.go('splash'); });
+  await page.mouse.click(480, 468);                          // tap the egg: from here on the sound is running
+  await page.evaluate(() => { window.updateReady = true; }); // the release finishes installing while the egg hatches
+  await page.waitForFunction(() => window.__dino.scene === 'title');
+  await page.waitForTimeout(600);
   expect(await page.evaluate(() => window.__marker)).toBe(1);
-  await game.eval(() => window.__dino.go('map')); // map, no overlay: reloads
-  await page.waitForEvent('load', { timeout: 4000 });
-  await page.waitForFunction(() => window.__dino);
-  expect(await page.evaluate(() => window.__marker)).toBeUndefined();
-  expect(await game.eval(() => window.__dino.scene)).toBe('map'); // comes back to the map, not to the splash a second time
-  await page.reload(); await page.waitForFunction(() => window.__dino); // the resume note is used once: a normal launch shows the splash
-  expect(await game.eval(() => window.__dino.scene)).toBe('splash');
+  await game.eval(() => window.__dino.go('map'));
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => window.__marker)).toBe(1);
 });
 
 test('an update ready before the first tap reloads at once and keeps the splash', async ({ game, page }) => {
