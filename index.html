@@ -39,6 +39,14 @@
   #nameBox.compact br { display: none; }
   #nameBox.compact #nameInput { font-size: 24px; padding: 6px 12px; width: 56%; vertical-align: middle; }
   #nameBox.compact #nameOk { margin: 0 0 0 12px; font-size: 22px; padding: 8px 26px; vertical-align: middle; }
+  /* Loading screen, over everything until all of js/*.js has run. Its content fades in late, so a cached start shows no flash of text. */
+  #loader { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 22px; padding: 0 20px; background: #07122e; color: #fff6c0; text-align: center; font: bold 30px "Trebuchet MS", system-ui, sans-serif; }
+  #loader > * { margin: 0; animation: loaderIn .3s .4s both; }
+  #loaderEgg { width: 74px; height: 94px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; box-shadow: 0 0 40px rgba(255,211,74,.6);
+    background: radial-gradient(circle at 36% 32%, #fff3b0 0 14%, #ffd34a 46%, #e8a520); }
+  #loaderRetry { font: inherit; padding: 14px 36px; border-radius: 40px; border: 3px solid rgba(0,0,0,.3); background: #f4b400; color: #2b1a00; }
+  @keyframes loaderIn { from { opacity: 0; } to { opacity: 1; } }
 </style>
 </head>
 <body>
@@ -51,6 +59,27 @@
     <button id="nameOk">OK!</button>
   </div>
 </div>
+<div id="loader">
+  <div id="loaderEgg"></div>
+  <p id="loaderText" role="status">Der Dino kommt gleich …</p>
+  <button id="loaderRetry" hidden>Nochmals versuchen</button>
+</div>
+<script>
+  // On a bad connection a script can fail or hang: without this the player sits on a black screen or on a splash that
+  // ignores taps. The files are not retried one by one (they must run in order), so the whole page is loaded again.
+  (() => {
+    const loader = document.getElementById('loader'), text = document.getElementById('loaderText'), retry = document.getElementById('loaderRetry');
+    let failed = false;
+    const offerRetry = msg => { text.textContent = msg; retry.hidden = false; };
+    const slow = setTimeout(() => offerRetry('Das dauert heute lange …'), 20000);
+    window.addEventListener('error', e => { // capture phase: load errors of a <script> do not bubble
+      if (e.target.tagName !== 'SCRIPT') return;
+      failed = true; clearTimeout(slow); offerRetry('Oje, das Internet wackelt!');
+    }, true);
+    retry.addEventListener('click', () => location.reload());
+    window.bootDone = () => { if (!failed) { clearTimeout(slow); loader.remove(); } };
+  })();
+</script>
 <script src="js/core.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/helpers.js"></script>
@@ -70,6 +99,7 @@
 <script src="js/candles.js"></script>
 <script src="js/quiz.js"></script>
 <script src="js/main.js"></script>
+<script>window.bootDone();</script>
 <script>
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     // A new release installs in the background; it is shown at once on the untapped splash, otherwise at the next launch (see maybeReloadForUpdate).
