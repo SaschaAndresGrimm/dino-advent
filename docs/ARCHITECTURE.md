@@ -29,6 +29,8 @@ The game is plain JavaScript in `js/*.js`, loaded by `index.html` (no modules, n
 
 The files are classic scripts (no modules, no IIFE) that share one global scope; `index.html` loads them in the order above, and top-level code runs in that order. A new file must be added to `index.html`, to `FILES` in `sw.js` and (if outside `js/`) to the copy step in `ci.yml`; `tests/files.spec.js` checks this and also that no top-level name overwrites a browser built-in (`open`, `stop`, `print`, ...).
 
+`index.html` covers the page with a loading screen (`#loader`) until the inline `bootDone()` after `main.js` removes it. If a script fails to load, or loading takes more than 20 s, it offers a button that reloads the page; `tests/boot.spec.js` covers this.
+
 Section notes (what the pieces do):
 
 | Section | What lives there |
