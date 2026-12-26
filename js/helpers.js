@@ -131,6 +131,6 @@ function drawToasts() {
   t.t -= DT; t.age += DT; if (toasts.length > 1 && t.age > 0.9) t.t = Math.min(t.t, 0.35);
   const a = clamp(Math.min(t.t * 3, t.age * 6), 0, 1), pop = 1 + 0.08 * Math.max(0, 1 - t.age * 5), fs = inBoss ? 19 : 23, bh = inBoss ? 32 : 38;
   setFont(fs); const w = ctx.measureText(t.text).width + 36;
-  ctx.save(); ctx.globalAlpha = a; ctx.translate(W / 2, ty + bh / 2); ctx.scale(pop, pop); rr(-w / 2, -bh / 2, w, bh, bh / 2); ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fill(); txt(t.text, 0, 1, fs, t.color); ctx.restore();
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(inBoss ? bossHud().cx : W / 2, ty + bh / 2); ctx.scale(pop, pop); rr(-w / 2, -bh / 2, w, bh, bh / 2); ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fill(); txt(t.text, 0, 1, fs, t.color); ctx.restore();
   toasts = toasts.filter(q => q.t > 0);
 }

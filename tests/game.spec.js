@@ -651,6 +651,28 @@ test('crab boss (day 6): no duck shots, crabs not dinos, spaced out, pickups dri
   expect(r.heartDist).toBeLessThan(100);
 });
 
+test('Adlerkönigin: bar, banner and roar prompt stay left of her and off her crown, other bosses keep them centred', async ({ game }) => {
+  await game.open();
+  const run = li => game.eval(li => {
+    const d = window.__dino; d.startLevel(li); const G = d.G, L = G.L, p = G.p; G.startT = 0; G.coach = null; p.inv = 1e6; p.wx = L.bossX - 5;
+    const real = window.otxt, seen = {}, step = () => { p.hearts = 4; d.updatePlay(1 / 60); };
+    window.otxt = (s, x, y, ...r) => { seen[s] = [x, y]; real(s, x, y, ...r); };
+    for (let i = 0; i < 600 && !(G.boss && G.boss.state === 'taunt'); i++) step();
+    for (let i = 0; i < 30; i++) step();
+    const hud = bossHud(), b = G.boss, bossX = b.x - G.cam;
+    let bannerWithPrompt = false; for (let i = 0; i < 3600 && b.state !== 'tired'; i++) step(); // the banner must be gone when the prompt comes
+    const tired = b.state === 'tired'; bannerWithPrompt = !!(G.banner && G.banner.t > 0);
+    const old = T; for (let i = 0; i < 20 && !seen['JETZT BRÜLLEN!']; i++) { T += 0.05; drawPlay(); } T = old; window.otxt = real;
+    return { right: hud.x0 + hud.bw + 10, cx: hud.cx, bossX, tired, bannerWithPrompt, prompt: seen['JETZT BRÜLLEN!'] };
+  }, li);
+  const queen = await run(17), crab = await run(5);
+  expect(queen.right).toBeLessThan(queen.bossX - 60);
+  expect(queen.tired).toBe(true); expect(queen.bannerWithPrompt).toBe(false);
+  expect(queen.prompt[1]).toBeLessThanOrEqual(150); // her crown starts at about y 178 when she is exhausted
+  expect(crab.cx).toBe(480); expect(crab.prompt).toEqual([480, 200]);
+  expect(game.errors).toEqual([]);
+});
+
 test('boss fights: FLITZ lunges forward and back, the boss walks home between phases, hearts are drawn to Rex', async ({ game }) => {
   await game.open({ learned: { dash: 1 } });
   const r = await game.eval(() => {
