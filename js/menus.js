@@ -37,11 +37,11 @@ function drawDoorScene(i, x, y, w, h, rex) {
 }
 const DOORS = { cols: 8, w: 100, h: 80, gx: 12, gy: 8, x0: 34, y0: 96 };
 function doorRect(i) { const c = i % DOORS.cols, r = Math.floor(i / DOORS.cols); return { x: DOORS.x0 + c * (DOORS.w + DOORS.gx), y: DOORS.y0 + r * (DOORS.h + DOORS.gy), w: DOORS.w, h: DOORS.h }; }
-function drawDoor(i, today) {
-  const { x, y, w, h } = doorRect(i), lv = LEVELS[i], day = i + 1, th = WORLDS[lv.wi], open = day <= today, opened = save.gifts.includes(day) || !giftFor(day) && save.lvDone[i], done = save.lvDone[i], isToday = day === today && !done;
-  const pulse = isToday ? 1.16 + 0.03 * Math.sin(T * 5) : 1; // today's door is the biggest thing on the board
+function drawDoor(i, today, focus) { // focus: the door the board points at (focusDay)
+  const { x, y, w, h } = doorRect(i), lv = LEVELS[i], day = i + 1, th = WORLDS[lv.wi], open = day <= today, opened = save.gifts.includes(day) || !giftFor(day) && save.lvDone[i], done = save.lvDone[i], isFocus = day === focus;
+  const pulse = isFocus ? 1.16 + 0.03 * Math.sin(T * 5) : 1; // the door to play next is the biggest thing on the board
   ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.scale(pulse, pulse); ctx.translate(-w / 2, -h / 2);
-  if (isToday) { const g = ctx.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, 100); g.addColorStop(0, `rgba(255,230,140,${0.8 + 0.2 * Math.sin(T * 4)})`); g.addColorStop(1, 'rgba(255,230,140,0)'); ctx.fillStyle = g; ctx.fillRect(-60, -60, w + 120, h + 120); for (let k = 0; k < 5; k++) { const a = T * 1.6 + k * 1.2566, sx = w / 2 + Math.cos(a) * (w * 0.62), sy = h / 2 + Math.sin(a) * (h * 0.7); drawStar(sx, sy, 4.5 + 2 * Math.sin(T * 7 + k), k % 2 ? '#fff' : '#ffe27a'); } }
+  if (isFocus) { const g = ctx.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, 100); g.addColorStop(0, `rgba(255,230,140,${0.8 + 0.2 * Math.sin(T * 4)})`); g.addColorStop(1, 'rgba(255,230,140,0)'); ctx.fillStyle = g; ctx.fillRect(-60, -60, w + 120, h + 120); for (let k = 0; k < 5; k++) { const a = T * 1.6 + k * 1.2566, sx = w / 2 + Math.cos(a) * (w * 0.62), sy = h / 2 + Math.sin(a) * (h * 0.7); drawStar(sx, sy, 4.5 + 2 * Math.sin(T * 7 + k), k % 2 ? '#fff' : '#ffe27a'); } }
   // frame (arched top) in the colour of the theme
   const fr = open ? th.far : '#6a5a4a'; ctx.beginPath(); ctx.moveTo(0, h); ctx.lineTo(0, 22); ctx.quadraticCurveTo(0, 0, w / 2, 0); ctx.quadraticCurveTo(w, 0, w, 22); ctx.lineTo(w, h); ctx.closePath();
   ctx.fillStyle = vgrad(0, h, shade(fr, 1.2), shade(fr, 0.8)); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#2b1a0c'; ctx.stroke();
@@ -57,7 +57,7 @@ function drawDoor(i, today) {
     ctx.fillStyle = vgrad(iy, h, open ? '#b07a42' : '#7a6a58', open ? '#7a4e24' : '#4f4438'); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.stroke();
     ctx.strokeStyle = 'rgba(0,0,0,.22)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(w / 2, iy + 2); ctx.lineTo(w / 2, h); ctx.moveTo(ix + 3, h * 0.58); ctx.lineTo(ix + iw - 3, h * 0.58); ctx.stroke();
     if (open) { ctx.save(); ctx.beginPath(); ctx.moveTo(ix, h); ctx.lineTo(ix, iy + 18); ctx.quadraticCurveTo(ix, iy, w / 2, iy); ctx.quadraticCurveTo(ix + iw, iy, ix + iw, iy + 18); ctx.lineTo(ix + iw, h); ctx.closePath(); ctx.clip(); ctx.globalAlpha = 0.32; ctx.fillStyle = th.far; ctx.fillRect(ix, iy, iw, ih); ctx.restore(); // theme tint
-      const pw = isToday ? 70 : 44, ph = isToday ? 30 : 26, py = isToday ? h * 0.57 : h * 0.56, sc2 = doorScene(i, false) || doorScene(i, true); ctx.save(); rr(w / 2 - pw / 2, py, pw, ph, 8); ctx.clip(); if (isToday) ctx.drawImage(sc2, 0, 14, sc2.width, sc2.height - 28, w / 2 - pw / 2, py, pw, ph); else ctx.drawImage(sc2, w / 2 - pw / 2, py, pw, ph); ctx.restore(); rr(w / 2 - pw / 2, py, pw, ph, 8); ctx.lineWidth = isToday ? 3 : 2; ctx.strokeStyle = isToday ? '#ffd34d' : '#2b1a0c'; ctx.stroke(); }
+      const pw = isFocus ? 70 : 44, ph = isFocus ? 30 : 26, py = isFocus ? h * 0.57 : h * 0.56, sc2 = doorScene(i, false) || doorScene(i, true); ctx.save(); rr(w / 2 - pw / 2, py, pw, ph, 8); ctx.clip(); if (isFocus) ctx.drawImage(sc2, 0, 14, sc2.width, sc2.height - 28, w / 2 - pw / 2, py, pw, ph); else ctx.drawImage(sc2, w / 2 - pw / 2, py, pw, ph); ctx.restore(); rr(w / 2 - pw / 2, py, pw, ph, 8); ctx.lineWidth = isFocus ? 3 : 2; ctx.strokeStyle = isFocus ? '#ffd34d' : '#2b1a0c'; ctx.stroke(); }
     circle(w - 14, h * 0.5, 3.4, open ? '#ffd34d' : '#9a8a78');
     if (!open) { // locked: frosted glass with the animal waiting behind it, so the door builds anticipation
       ctx.save(); ctx.beginPath(); ctx.moveTo(ix, h); ctx.lineTo(ix, iy + 18); ctx.quadraticCurveTo(ix, iy, w / 2, iy); ctx.quadraticCurveTo(ix + iw, iy, ix + iw, iy + 18); ctx.lineTo(ix + iw, h); ctx.closePath(); ctx.clip();
@@ -67,10 +67,10 @@ function drawDoor(i, today) {
     }
   }
   // number tag
-  if (!done) { const ny = isToday ? h * 0.36 : h * 0.36; circle(w / 2, ny, isToday ? 14 : 16, open ? '#fff3c0' : 'rgba(255,255,255,.7)'); ctx.lineWidth = 2; ctx.strokeStyle = open ? '#a06a00' : '#6a5a4a'; ctx.stroke(); txt(String(day), w / 2, ny + 1, isToday ? 19 : 20, open ? '#7a3a00' : '#6a5a4a'); }
+  if (!done) { const ny = h * (isFocus && i < DOORS.cols ? 0.4 : 0.36); circle(w / 2, ny, isFocus ? 14 : 16, open ? '#fff3c0' : 'rgba(255,255,255,.7)'); ctx.lineWidth = 2; ctx.strokeStyle = open ? '#a06a00' : '#6a5a4a'; ctx.stroke(); txt(String(day), w / 2, ny + 1, isFocus ? 19 : 20, open ? '#7a3a00' : '#6a5a4a'); }
   else { circle(w - 14, 22, 13, '#fff7e0'); ctx.lineWidth = 2; ctx.strokeStyle = '#2b1a0c'; ctx.stroke(); txt(String(day), w - 14, 23, 15, '#3b2410'); }
   if (!open) { circle(w - 17, h - 15, 12, 'rgba(40,52,84,.78)'); ico('lock', w - 17, h - 15, 16); }
-  if (isToday) { ctx.save(); ctx.shadowColor = '#ffd34d'; ctx.shadowBlur = 10 + 6 * Math.sin(T * 5); ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, h); ctx.lineTo(0, 22); ctx.quadraticCurveTo(0, 0, w / 2, 0); ctx.quadraticCurveTo(w, 0, w, 22); ctx.lineTo(w, h); ctx.stroke(); ctx.restore(); ctx.save(); ctx.translate(w / 2, 1 + Math.sin(T * 5) * 1.2); rr(-32, -12, 64, 24, 7); ctx.fillStyle = '#e53935'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke(); txt('HEUTE', 0, 1, 15, '#fff'); ctx.restore(); ctx.save(); ctx.translate(w - 9, h - 4 + Math.sin(T * 6) * 2); circle(0, 0, 15, '#e53935'); ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(-4, -7); ctx.lineTo(8, 0); ctx.lineTo(-4, 7); ctx.closePath(); ctx.fill(); ctx.restore(); }
+  if (isFocus) { ctx.save(); ctx.shadowColor = '#ffd34d'; ctx.shadowBlur = 10 + 6 * Math.sin(T * 5); ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, h); ctx.lineTo(0, 22); ctx.quadraticCurveTo(0, 0, w / 2, 0); ctx.quadraticCurveTo(w, 0, w, 22); ctx.lineTo(w, h); ctx.stroke(); ctx.restore(); ctx.save(); ctx.translate(w / 2, (i < DOORS.cols ? 6 : 1) + Math.sin(T * 5) * 1.2); /* the top row keeps clear of the header line */ const tag = isTodaysDoor(day) ? 'HEUTE' : 'WEITER', tw = tag === 'HEUTE' ? 32 : 37; rr(-tw, -12, tw * 2, 24, 7); ctx.fillStyle = '#e53935'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke(); txtFit(tag, 0, 1, 15, '#fff', tw * 2 - 10); ctx.restore(); ctx.save(); ctx.translate(w - 9, h - 4 + Math.sin(T * 6) * 2); circle(0, 0, 15, '#e53935'); ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(-4, -7); ctx.lineTo(8, 0); ctx.lineTo(-4, 7); ctx.closePath(); ctx.fill(); ctx.restore(); }
   if (done) { rr(w / 2 - 25, h - 21, 50, 16, 8); ctx.fillStyle = 'rgba(30,18,8,.62)'; ctx.fill(); for (let k = 0; k < 3; k++) drawMedal(w / 2 - 15 + k * 15, h - 13, 6, k, save.lvM[i][k]); } // compact: the medals are a progress hint, not the door's main picture
   if (lv.boss && open) { drawStar(14, h - 14, 9, '#ff6a3a'); }
   if (open && worldMedalsDone(lv.wi)) { ctx.save(); ctx.shadowColor = '#ffd34d'; ctx.shadowBlur = 8 + 4 * Math.sin(T * 3 + i); ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(0, h); ctx.lineTo(0, 22); ctx.quadraticCurveTo(0, 0, w / 2, 0); ctx.quadraticCurveTo(w, 0, w, 22); ctx.lineTo(w, h); ctx.stroke(); ctx.restore(); }
@@ -99,7 +99,7 @@ function drawDoorOverlay() { // the door shakes, glows at the seam, swings open 
   if (!o.b && t > 0.95) { o.b = 1; SFX.amber(); burst(W / 2, 235, 46, ['#ffd740', '#fff6b0', '#ff8a65', '#69f0ae', '#40c4ff'], 520, 420, 7, 1.2); }
   ctx.fillStyle = 'rgba(8,10,24,.6)'; ctx.fillRect(0, 0, W, H);
   woodFrame(250, 50, 460, 440, 26);
-  txt(`Tür ${lv.day}`, W / 2, 98, 40, '#3b2410'); txt(lv.title, W / 2, 132, 20, '#8a6a3a', 'center', 'normal');
+  txt(`Tür ${lv.day}`, W / 2, 90, 38, '#3b2410'); txt(lv.title, W / 2, 121, 20, '#8a6a3a', 'center', 'normal');
   const fx = 380, fy = 150, fw = 200, fh = 170, cx = fx + fw / 2, cy = fy + fh / 2 + 2;
   // behind the door: a dark room that floods with light
   ctx.save(); rr(fx, fy, fw, fh, 14); ctx.clip(); ctx.fillStyle = '#241810'; ctx.fillRect(fx, fy, fw, fh);

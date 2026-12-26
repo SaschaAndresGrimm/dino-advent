@@ -12,6 +12,12 @@ function drawEndlessPicker() {
   { const done = save.dailyLast === dayKey(), wi = dailyWorld(); button(`Tages-Lauf: ${WORLDS[wi].name}` + (save.dailyStreak && (done || save.dailyLast === prevDayKey()) ? ` · Serie ${save.dailyStreak}` : ''), 180, 372, 600, 46, () => { endlessPick = false; startDaily(); }, { size: 21, color: done ? '#d4f2bd' : '#ffb27a', icon: icon('star') }); if (!done) txt('Heute noch nicht gespielt: +20 Bernstein!', W / 2, 432, 15, '#8a5a00', 'center', 'normal'); else txt('Heute schon gespielt – morgen gibt es einen neuen Lauf.', W / 2, 432, 15, '#6b4a2b', 'center', 'normal'); }
   button('Zurück', W / 2 - 80, 456, 160, 40, () => { endlessPick = false; }, { size: 20, color: '#e0d2b0' });
 }
+function mapLine(today, focus, left) { // the line under the calendar title: what to play next
+  if (today === 0) return save.dayOverride == null && left > 0 ? `Noch ${left} ${left === 1 ? 'Tag' : 'Tage'} bis zum 1. Dezember!` : 'Gleich geht es los!';
+  if (focus) return fmt(`${isTodaysDoor(focus) ? 'Heute:' : 'Weiter mit'} Tür ${focus} – {rex} und Chili sind bereit!`);
+  if (today < 24) return `Tür ${today} geschafft – morgen geht es weiter!`;
+  return new Date().getMonth() === 11 ? 'Alle Türen geschafft – frohe Weihnachten!' : 'Alle Türen geschafft – bravo, ihr zwei!';
+}
 function drawMap() { // the advent calendar
   const today = adventDay();
   const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0f1a3c'); g.addColorStop(0.55, '#33477a'); g.addColorStop(1, '#8aa0c8');
@@ -22,18 +28,19 @@ function drawMap() { // the advent calendar
   // the wooden calendar board
   woodFrame(14, 84, W - 28, 3 * (DOORS.h + DOORS.gy) + 30, 22, '#3a2f55');
   ctx.save(); rr(25, 95, W - 50, 3 * (DOORS.h + DOORS.gy) + 8, 14); ctx.clip(); ctx.fillStyle = vgrad(95, 400, '#2a2250', '#1d1740'); ctx.fillRect(0, 0, W, H); for (let i = 0; i < 40; i++) { ctx.globalAlpha = 0.25 + 0.3 * Math.abs(Math.sin(T * 0.8 + i)); circle(30 + hash(i + 3) * (W - 60), 100 + hash(i + 11) * 290, 1.2, '#ffe9a8'); } ctx.globalAlpha = 1; ctx.restore();
-  for (let i = 0; i < 24; i++) if (!(i + 1 === today && !save.lvDone[i])) drawDoor(i, today);
-  if (today >= 1 && today <= 24 && !save.lvDone[today - 1]) drawDoor(today - 1, today); // today's door on top so its glow is never covered
+  const focus = focusDay();
+  for (let i = 0; i < 24; i++) if (i + 1 !== focus) drawDoor(i, today, focus);
   { const n = 4, seg = (W - 28) / n, cols = ['#ff5a5a', '#ffd34d', '#5ad07a', '#5ab4ff']; // string of fairy lights
     for (let q = 0; q < n; q++) {
       const x0 = 14 + q * seg; ctx.strokeStyle = '#141414'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0, 86); ctx.quadraticCurveTo(x0 + seg / 2, 86 + 28, x0 + seg, 86); ctx.stroke();
       for (let b = 1; b < 9; b++) { const u = b / 9, bx = x0 + seg * u, by = 86 + 28 * 2 * u * (1 - u) * 0.5 * 2 / 2 + 0, c = cols[(q * 9 + b) % 4], tw = 0.55 + 0.45 * Math.sin(T * 3 + b * 1.3 + q);
         const yy = 86 + 28 * u * (1 - u) * 2; ctx.globalAlpha = 0.28 * tw; circle(bx, yy + 5, 9, c); ctx.globalAlpha = 1; ctx.fillStyle = '#141414'; ctx.fillRect(bx - 1.5, yy, 3, 3); circle(bx, yy + 6, 3.8, c); circle(bx - 1, yy + 5, 1.2, 'rgba(255,255,255,.8)'); }
     } }
+  if (focus) drawDoor(focus - 1, today, focus); // last, so neither its neighbours nor the fairy lights cover its glow and tag
   // header
   otxt('Adventskalender', 30, 38, 38, '#ffd34d', '#3b1d00', 9, 'left');
   const left = Math.round((ADVENT_START - new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())) / 86400000);
-  otxt(today === 0 && save.dayOverride == null ? (left > 0 ? `Noch ${left} ${left === 1 ? 'Tag' : 'Tage'} bis zum 1. Dezember!` : 'Gleich geht es los!') : today >= 24 ? 'Alle Türen sind offen – frohe Weihnachten!' : fmt(`Heute: Tür ${today} – {rex} und Chili sind bereit!`), 32, 70, 22, today === 0 ? '#fff' : '#fff6b0', 'rgba(0,0,0,.75)', 6, 'left');
+  { const line = mapLine(today, focus, left); otxt(line, 32, 67, fitSize(line, 470, 21, 14), today === 0 ? '#fff' : '#fff6b0', 'rgba(0,0,0,.75)', 6, 'left'); }
   buttons.push({ x: 20, y: 14, w: 330, h: 40, silent: true, cb: () => {} , hold: true });
   drawAmber(W - 210, 36, 14); otxt(String(save.amber), W - 188, 37, 24, '#ffe08a', 'rgba(0,0,0,.7)', 5, 'left');
   drawMedal(W - 318, 44, 12, 1, true); otxt(`${medalTotal()}/72`, W - 298, 37, 24, save.master ? '#fff6b0' : '#ffe08a', save.master ? '#8a5a00' : 'rgba(0,0,0,.7)', 5, 'left'); if (save.master) { drawStar(W - 336, 22, 9 + 1.5 * Math.sin(T * 5), '#ffd34d'); drawStar(W - 226 + 0, 20, 5 + Math.sin(T * 6 + 1), '#fff'); }

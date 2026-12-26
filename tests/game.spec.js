@@ -1357,3 +1357,26 @@ test('high pterosaurs: a respawn puts them back, and the daily run does not depe
   expect(r.a.length).toBeGreaterThan(5);
   expect(r.b).toEqual(r.a);
 });
+
+test('level banner: names the door, a new skill only on the day that teaches it, and stays away after a respawn', async ({ game }) => {
+  await game.open();
+  const r = await game.eval(() => {
+    const d = window.__dino, at = (a, e) => { d.startLevel(a, e); return d.introText(); }, out = d.LEVELS.map((_, i) => at(i));
+    const endless = at(5, true); d.startLevel(7); const first = d.G.intro; d.pitFall(); const pit = d.G.intro;
+    d.startLevel(7); d.retry(); return { out, endless, first, pit, retry: d.G.intro };
+  });
+  expect(r.out[3]).toEqual(['Tür 4: Sandburgen-Rennen', 'Neue Fähigkeit: FLITZEN']);
+  expect(r.out.map((x, i) => (x[1] ? i + 1 : 0)).filter(Boolean)).toEqual([4, 7, 10, 13, 16, 19]);
+  expect(r.endless).toEqual(['Strand', '']);
+  expect([r.first, r.pit, r.retry]).toEqual([true, false, false]);
+});
+
+test('hint bar: every hint of every level fits in 3 readable lines and no line starts with a dash', async ({ game }) => {
+  await game.open();
+  const bad = await game.eval(() => {
+    const d = window.__dino, out = [];
+    for (let i = 0; i < 24; i++) { d.startLevel(i); for (const t of d.G.L.tips) { const { lines, size } = d.tipLayout(t.text, 456); if (lines.length > 3 || size < 14 || lines.some(l => l.startsWith('–'))) out.push([i + 1, size, lines]); } }
+    return out;
+  });
+  expect(bad).toEqual([]);
+});

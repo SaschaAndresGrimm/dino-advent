@@ -640,7 +640,7 @@ function drawPlay() {
   if (G.hitFlash > 0) { G.hitFlash -= DT; const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.95); g.addColorStop(0, 'rgba(255,0,0,0)'); g.addColorStop(1, `rgba(255,0,0,${Math.max(0, G.hitFlash)})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
   if (G.coach && !G.overlay) drawCoach();
   // start banner
-  if (G.startT > 0) { ctx.globalAlpha = clamp(G.startT * 2, 0, 1); otxt(`Welt ${G.wi + 1}: ${th.name}`, W / 2, 230, 58, '#ffd34d', '#3b1d00', 12); { const ns = ['', 'Neue Fähigkeit: DUCKEN', 'Neue Fähigkeit: STAMPFER', 'Neu: FEUER-CHILI'][G.wi]; if (ns && G.startT >= 0.7) otxt(ns, W / 2, 296, 34, '#9fd3ff', '#0b2448', 8); } if (G.startT < 0.7) otxt('Los!', W / 2, 300, 46, '#fff', '#000', 10); ctx.globalAlpha = 1; }
+  if (G.startT > 0) { ctx.globalAlpha = clamp(G.startT * 2, 0, 1); if (G.intro) { const [title, skill] = introText(); otxt(title, W / 2, 230, fitSize(title, W - 120, 58, 30), '#ffd34d', '#3b1d00', 12); if (skill && G.startT >= 0.7) otxt(skill, W / 2, 296, fitSize(skill, 470, 34, 20), '#9fd3ff', '#0b2448', 8); } if (G.startT < 0.7) otxt('Los!', W / 2, 300, 46, '#fff', '#000', 10); ctx.globalAlpha = 1; }
   if (G.overlay) drawOverlay();
 }
 const actCache = {};
@@ -670,6 +670,15 @@ function actBtnDraw(x, y, r, col, kind, label, fs, held) { // big round touch bu
 // The touch buttons live in the soil band under the ground line (y > GROUND), so the followers running at the left edge stay visible on the grass.
 function duckPos() { return [72, H - 51, 45]; }
 function dashPos() { return G.sk.duck ? [180, H - 51, 42] : duckPos(); }
+function introText() { // the banner at the start of a level: [title, new skill]; a respawn only shows "Los!"
+  if (G.endless) return [G.daily ? `Tages-Lauf: ${WORLDS[G.wi].name}` : WORLDS[G.wi].name, ''];
+  const lv = LEVELS[G.li], k = Object.keys(SKILL_DAYS).find(q => SKILL_DAYS[q] === lv.day);
+  return [`Tür ${lv.day}: ${lv.title}`, k ? 'Neue Fähigkeit: ' + SKILL_NAMES[k] : ''];
+}
+function tipLayout(text, maxW) { // hint bar: even lines, at most 3 of them (the text shrinks on tablets with a wider font)
+  let size = 17; while (size > 13 && wrapLines(text, maxW, size).length > 3) size--;
+  return { size, lines: wrapEven(text, maxW, size) };
+}
 function scrollBox(x, y, w, h) { // parchment scroll with wooden rolls at both ends (hint bar)
   const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, '#fff6dc'); g.addColorStop(1, '#f0dcaa');
   rr(x + 8, y, w - 16, h, 6); ctx.fillStyle = g; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#6b4a2b'; ctx.stroke();
@@ -714,7 +723,7 @@ function drawHUD() {
   }
   if (G.banner) { const bn = G.banner, u = clamp(bn.t / 2.0, 0, 1), age = 2.0 - bn.t, pop = age < 0.18 ? 1 + 1.4 * (1 - age / 0.18) ** 2 : 1 + 0.07 * Math.max(0, 1 - (age - 0.18) / 0.3), al = clamp(bn.t * 2, 0, 1) * clamp((2.0 - bn.t) * 6, 0, 1); ctx.save(); ctx.globalAlpha = al; ctx.translate(W / 2, 134); ctx.scale(pop, pop); otxt(bn.text, 0, 0, 38, bn.col, '#000', 8); otxt(bn.sub, 0, 30, 20, '#fff', '#000', 6); ctx.restore(); }
   if (G.boss && G.boss.state === 'duel') { const b = G.boss; ctx.globalAlpha = 0.6 + 0.4 * Math.sin(T * 18); otxt('BRÜLL! BRÜLL! BRÜLL!', W / 2, 330, 40, '#ffe27a', '#7a1000', 9); ctx.globalAlpha = 1; }
-  if (G.tip && !G.overlay) { ctx.globalAlpha = clamp(G.tip.t * 2, 0, 1); const x0 = G.sk.dash && G.sk.duck && !G.L.swim ? 240 : 190, x1 = 790, lines = wrapLines(G.tip.text, x1 - x0 - 92, 17), h = 16 + lines.length * 22, tipY = H - h - 6; scrollBox(x0, tipY, x1 - x0, h); drawPortrait('goetti', x0 + 36, tipY + h / 2, 24); lines.forEach((l, i) => txt(l, (x0 + 68 + x1 - 12) / 2, tipY + 20 + i * 22, 17, '#3b2410')); ctx.globalAlpha = 1; }
+  if (G.tip && !G.overlay) { ctx.globalAlpha = clamp(G.tip.t * 2, 0, 1); const x0 = G.sk.dash && G.sk.duck && !G.L.swim ? 240 : 190, x1 = 790, tx0 = x0 + 68, tx1 = x1 - 26, { size, lines } = tipLayout(G.tip.text, tx1 - tx0), h = 16 + lines.length * 22, tipY = H - h - 6; scrollBox(x0, tipY, x1 - x0, h); drawPortrait('goetti', x0 + 36, tipY + h / 2, 24); lines.forEach((l, i) => txt(l, (tx0 + tx1) / 2, tipY + 20 + i * 22, size, '#3b2410')); ctx.globalAlpha = 1; }
   if (G.overlay) return;
   // pause
   circle(W - 44, 43, 26, 'rgba(0,0,0,.3)'); circle(W - 44, 40, 26, 'rgba(18,22,38,.7)'); ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.beginPath(); ctx.arc(W - 44, 40, 26, 0, Math.PI * 2); ctx.stroke(); ico('pause', W - 44, 40, 30);
@@ -1053,8 +1062,8 @@ function drawOverlay() {
       const sc = isNew ? (uu < 1 ? uu * 1.35 : 1 + 0.05 * Math.sin(T * 6)) : 1;
       ctx.save(); ctx.translate(x, 262); ctx.scale(sc, sc); drawMedal(0, 0, 26, k, on && uu > 0); ctx.restore();
       txt(MEDALS[k][0], x, 308, 22, on ? '#3b2410' : '#999');
-      txt(G.earned[k] ? 'geschafft!' : k === 2 ? `${G.amber} von ${Math.ceil(G.L.ambTotal * 0.8)}` : MEDALS[k][1], x, 333, 18, G.earned[k] ? '#2e7d32' : '#8a6a3a', 'center', 'normal');
-      if (isNew && uu >= 1) txt('NEU!', x + 32, 232, 16, '#e53935');
+      txt(G.earned[k] ? 'geschafft!' : on ? 'schon geholt' : k === 2 ? `${G.amber} von ${Math.ceil(G.L.ambTotal * 0.8)}` : MEDALS[k][1], x, 333, 18, G.earned[k] ? '#2e7d32' : '#8a6a3a', 'center', 'normal');
+      if (isNew && uu >= 1) txt('NEU!', x + 52, 250, 16, '#e53935');
     }
     if (G.newTreasure) { drawTreasure(G.L.treasure.k, W / 2 - 200, 380, 0.8); txt(TREASURES[G.L.treasure.k].name + ' gefunden!', W / 2 + 20, 384, 26, '#2e7d32'); }
     else { const tk = lv.treasure; const nextOpen = lv.day < 24 && lv.day === adventDay(); const missing = 3 - save.lvE[G.li].filter(Boolean).length;
@@ -1065,8 +1074,8 @@ function drawOverlay() {
       chiliFx.joy = 1; oChili(752, 504 - hop2, 1.0, T * 12, true); chiliFx.joy = 0;
       if (Math.sin(T * 7) > 0.9) burst(G.cam + 250, 440, 2, ['#ffd740', '#fff', '#ff8a9a'], 140, 300, 5, 0.6); }
     if (lv.boss) { // the beaten boss, bandaged and dizzy, next to the cheering heroes
-      const kk = lv.boss, bo = { dmg: 1, ko: true, wid: 'res' }; shadow(668, 508, kk === 'king' ? 62 : 48, 0.25);
-      if (kk === 'crab') drawCrabKing(668, 506, 0.45, T * 2, true, bo); else if (kk === 'kraken') drawKraken(668, 506, 0.3, T * 2, true, bo); else if (kk === 'queen') drawQueen(668, 506, 0.45, T * 2, true, bo); else oRaptor(668, 506, 0.6, T * 2, true, { col: '#b01c10', dark: '#4a0a0a', crown: true, dmg: 1, ko: true, wid: 'res' });
+      const kk = lv.boss, bo = { dmg: 1, ko: true, wid: 'res' }; shadow(kk === 'queen' ? 652 : 668, 508, kk === 'king' ? 62 : kk === 'queen' ? 40 : 48, 0.25);
+      if (kk === 'crab') drawCrabKing(668, 506, 0.45, T * 2, true, bo); else if (kk === 'kraken') drawKraken(668, 506, 0.3, T * 2, true, bo); else if (kk === 'queen') drawQueen(652, 506, 0.36, T * 2, true, bo); else oRaptor(668, 506, 0.6, T * 2, true, { col: '#b01c10', dark: '#4a0a0a', crown: true, dmg: 1, ko: true, wid: 'res' });
     }
     if (ready) { const bp = Math.min(1, (o.t - revealEnd) * 4); ctx.save(); ctx.globalAlpha = bp; ctx.translate(0, (1 - bp) * 14);
       if (lv.day === 24) button('Weiter!', W / 2 - 120, 422, 240, 62, () => startEnding(), { color: '#e57373', textColor: '#fff', icon: icon('play') });

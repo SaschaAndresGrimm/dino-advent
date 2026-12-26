@@ -195,7 +195,7 @@ WORLDS.push(
     ],
     sky: ['#4fb6e8', '#bfe9ff'], far: '#7fd0e0', mid: '#e8d29a', ground: '#e8c985', top: '#f3dca0', dots: '#c9a95e', edge: '#a8883e', plat: '#b98a54', platTop: '#f3dca0', rock: '#b8a47a', deco: '#2f7d4a', volcS: 0.3, volcCol: '#6a8aa8', egg: '#fff0c8', eggSpot: '#ff7a5a' },
   { name: 'Unterwasser', art: 6, swim: true, speed: 270, segs: 52, patterns: ['coralgate', 'coralgate', 'jellies', 'jellies', 'urchins', 'sword', 'bubbles', 'rockwall'],
-    startTip: 'Unter Wasser! Tippe, um nach oben zu schwimmen. DUCKEN taucht schneller ab.',
+    startTip: 'Unter Wasser! Tippe, um nach oben zu schwimmen. TAUCHEN bringt dich schneller nach unten.',
     riddles: [
       { q: 'Ein Wal taucht alle 6 Minuten zum Atmen auf, ein Delfin alle 10 Minuten. Jetzt sind beide oben. Nach wie vielen Minuten sind sie wieder gleichzeitig oben?', a: ['30 Minuten', '60 Minuten', '16 Minuten'], ok: 0, why: 'Wal: 6, 12, 18, 24, 30 – Delfin: 10, 20, 30. Nach 30 Minuten treffen sie sich!', d: 3 },
       { q: 'Welche Zahl kommt als Nächstes? 1, 2, 6, 24, 120, …', a: ['720', '240', '600'], ok: 0, why: 'Mal 2, mal 3, mal 4, mal 5 – und jetzt mal 6: 120 mal 6 = 720!', d: 3 },
@@ -345,6 +345,15 @@ function adventDay() { // how many doors are open today (0 before 1 Dec, 24 from
   if (q != null && q !== '') return clamp(parseInt(q) || 0, 0, 24);
   const n = new Date(); return clamp(Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - ADVENT_START) / 86400000) + 1, 0, 24);
 }
+// The door the board points at: today's door first, then the earliest missed one (0 = nothing left to play). From 25 December on,
+// or when a parent opened all doors, there is no "today" any more: otherwise door 24 would pull a boy who is behind past the story.
+const calendarOver = () => adventDay() >= 24 && (save.dayOverride != null || new Date() >= new Date(2026, 11, 25));
+function focusDay() {
+  const t = adventDay(); if (t >= 1 && !save.lvDone[t - 1] && !calendarOver()) return t;
+  for (let d = 1; d <= t; d++) if (!save.lvDone[d - 1]) return d;
+  return 0;
+}
+const isTodaysDoor = day => day === adventDay() && !calendarOver();
 const LEVEL_THEMES = [0, 0, 0, 5, 5, 5, 1, 1, 1, 6, 6, 6, 2, 2, 2, 7, 7, 7, 3, 3, 3, 4, 4, 4];
 const LEVEL_TITLES = ['Erste Schritte', 'Hoch hinaus', 'Brüll-Training', 'Sandburgen-Rennen', 'Krabbenstrand', 'Der Krabbenkönig', 'Raptor-Rudel', 'Duck dich!', 'Heisse Schlucht', 'Tauchgang', 'Korallenlabyrinth', 'Das Seeungeheuer', 'Mammut-Pfad', 'Stampf-Meister', 'Eiskalte Ebene', 'Gipfelweg', 'Wolkensprung', 'Die Adlerkönigin', 'Vulkan-Aufstieg', 'Lavafluss', 'Feuer-Chili', 'Verschneite Nacht', 'Sternenwald', 'Der Krallenkönig'];
 const BOSS_DAYS = { 6: 'crab', 12: 'kraken', 18: 'queen', 24: 'king' };
@@ -357,6 +366,7 @@ function progressLi() { // endless and daily runs: the skills of the furthest ca
   if (save.finished) return null; let m = 0; for (let i = 0; i < LEVELS.length; i++) if (save.lvDone[i]) m = i; return m;
 }
 function skillsFor(li, wi) { const d = li == null ? 99 : li + 1; return { duck: d >= SKILL_DAYS.duck, stomp: d >= SKILL_DAYS.stomp, dash: d >= SKILL_DAYS.dash, glide: d >= SKILL_DAYS.glide, fire: d >= SKILL_DAYS.fire, swim: wi === 6 }; }
+const SKILL_NAMES = { dash: 'FLITZEN', duck: 'DUCKEN', swim: 'SCHWIMMEN', stomp: 'STAMPFEN', glide: 'GLEITEN', fire: 'FEUER SPUCKEN' }; // for the banner of the level that teaches the skill
 const THEME_LEARN = { 0: 'jump', 5: 'dash', 1: 'duck', 6: 'swim', 2: 'stomp', 7: 'glide', 3: 'fire' };
 function giftFor(day) { // the cosmetic (or amber) hidden behind a door
   for (const [key, list] of [['skin', SKINS], ['hat', HATS], ['fire', FIRES]]) { const i = list.findIndex(it => it.gift === day); if (i >= 0) return { key, i, name: list[i].n }; }

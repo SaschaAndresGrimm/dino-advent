@@ -25,7 +25,7 @@ function startLevel(arg, endless) { // endless: arg = theme index. otherwise arg
   go('play');
   const LV = endless ? null : LEVELS[arg], wi = endless ? arg : LV.wi;
   const L = buildLevel(wi, !!endless, LV);
-  G = { L, wi, li: endless ? -1 : arg, sk: skillsFor(endless ? progressLi() : arg, wi), cam: 0, t: 0, startT: 1.6, stopped: false, overlay: null, shake: 0, tip: null, eggsGot: [false, false, false], amber: 0,
+  G = { L, wi, li: endless ? -1 : arg, sk: skillsFor(endless ? progressLi() : arg, wi), cam: 0, t: 0, startT: 1.6, intro: true, stopped: false, overlay: null, shake: 0, tip: null, eggsGot: [false, false, false], amber: 0,
     p: { wx: 200, y: GROUND, vy: 0, onGround: true, jumps: 0, coyote: 0, inv: 0, roarT: 0, roarCd: 0, hearts: endless ? 3 : MAX_HEARTS, ph: 0, duck: false, stomp: false, spin: 1, fireT: 0, fireCd: 0, breathT: 0, roarMax: 3 },
     duckHeld: null, fireballs: [], flames: [],
     chili: { wx: 95, y: GROUND, ph: 0, dig: null, digT: 0 }, cp: 200, rings: [], trail: { x: [], y: [], pl: [] }, fol: newFollowers(),
@@ -283,7 +283,7 @@ function pitFall() {
   let nx = pit ? pit.x - 480 : p.wx - 480, guard = 0;
   while (!supported(L, nx) && guard++ < 30) nx -= 40;
   nx = safeSpawn(nx);
-  p.wx = nx; p.y = GROUND; p.vy = 0; G.chili.wx = nx - 145; resetTrail(); G.startT = 1.4;
+  p.wx = nx; p.y = GROUND; p.vy = 0; G.chili.wx = nx - 145; resetTrail(); G.startT = 1.4; G.intro = false;
   resetCrumble(L); resetSecretPepper(L); resetSky(L); hurt(true); p.inv = 3;
 }
 function retry() {
@@ -297,7 +297,7 @@ function retry() {
   for (const s of L.spots) if (s.state === 'dig') s.state = 'idle';
   for (const o of L.obs) if ((o.type === 'raptor' || o.type === 'ptero' || o.type === 'compy' || o.type === 'hopper' || o.type === 'seed') && o.x > G.cp - 300 && o.x < G.cp + 700) o.dead = true;
   if (G.bossStarted && !G.golden && !G.bossDone) { p.wx = L.bossX; G.chili.wx = p.wx - 90; resetTrail(); G.boss = newBoss(G.bossCp || 0); G.stopped = true; for (const o of L.obs) if (o.minion) o.dead = true; if (G.boss.phase > 0) startBossPhase(G.boss); }
-  G.startT = 0.9;
+  G.startT = 0.9; G.intro = false;
 }
 const BOSS_KINDS = {
   king: { name: 'Krallenkönig', duel: true, minions: ['raptor', 'compy', 'compy', 'compy'], phases: [
