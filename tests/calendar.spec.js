@@ -94,3 +94,23 @@ test('parent mode: "Alles löschen" needs two taps and then starts from scratch'
   // (the test helper re-seeds the save after the reload, so check what was left in storage at the moment of the reload)
   expect(JSON.parse(await page.evaluate(() => sessionStorage.getItem('keysAtReload'))).filter(k => k.indexOf('olisDinoRettung') === 0)).toEqual([]);
 });
+
+const days = (n, skip = []) => Array.from({ length: 24 }, (_, i) => (i < n && !skip.includes(i + 1) ? 1 : 0));
+for (const [name, iso, save, focus, line] of [
+  ['today comes first, even with a missed door', '2026-12-12T10:00:00', { lvDone: days(11, [8]) }, 12, 'Heute: Tür 12 – Rexi und Chili sind bereit!'],
+  ['today done: the earliest missed door', '2026-12-12T10:00:00', { lvDone: days(12, [8]) }, 8, 'Weiter mit Tür 8 – Rexi und Chili sind bereit!'],
+  ['nothing left today', '2026-12-12T10:00:00', { lvDone: days(12) }, 0, 'Tür 12 geschafft – morgen geht es weiter!'],
+  ['24 December is still today', '2026-12-24T10:00:00', { lvDone: days(17) }, 24, 'Heute: Tür 24 – Rexi und Chili sind bereit!'],
+  ['after Christmas Eve the story goes on in order', '2026-12-25T00:10:00', { lvDone: days(17) }, 18, 'Weiter mit Tür 18 – Rexi und Chili sind bereit!'],
+  ['all doors opened by a parent', '2026-12-05T10:00:00', { lvDone: days(3), dayOverride: 24 }, 4, 'Weiter mit Tür 4 – Rexi und Chili sind bereit!'],
+  ['all done at Christmas', '2026-12-26T10:00:00', { lvDone: days(24) }, 0, 'Alle Türen geschafft – frohe Weihnachten!'],
+  ['all done in the new year', '2027-01-10T10:00:00', { lvDone: days(24) }, 0, 'Alle Türen geschafft – bravo, ihr zwei!'],
+  ['before the start', '2026-11-30T10:00:00', { lvDone: days(0) }, 0, 'Noch 1 Tag bis zum 1. Dezember!'],
+]) {
+  test(`calendar: the board points at the right door (${name})`, async ({ game, page }) => {
+    await mockDate(page, iso); await game.open(save);
+    await game.eval(() => window.__dino.go('map')); await page.waitForTimeout(200);
+    expect(await game.eval(() => { const d = window.__dino, f = d.focusDay(); return [f, d.mapLine(d.adventDay(), f, 1)]; })).toEqual([focus, line]);
+    expect(game.errors).toEqual([]);
+  });
+}

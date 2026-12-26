@@ -13,6 +13,12 @@ function setFont(size, weight = 'bold') { ctx.font = `${weight} ${size}px ${FONT
 function txt(s, x, y, size, color, align = 'center', weight = 'bold') { setFont(size, weight); ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y); }
 function otxt(s, x, y, size, color, stroke = 'rgba(0,0,0,.75)', lw = 6, align = 'center') { setFont(size); ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y); }
 function wrapLines(s, maxW, size) { setFont(size); const out = []; let cur = ''; for (const w of s.split(' ')) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxW && cur) { out.push(cur); cur = w; } else cur = t; } if (cur) out.push(cur); return out; }
+function wrapEven(s, maxW, size) { // like wrapLines, but with lines of similar length, so no single word is left over on the last line (and no line starts with a dash)
+  s = s.replace(/ ([–…])/g, '\u00a0$1');
+  const n = wrapLines(s, maxW, size).length; if (n < 2) return wrapLines(s, maxW, size);
+  let w = maxW; while (w > maxW * 0.5 && wrapLines(s, w - 12, size).length === n) w -= 12;
+  return wrapLines(s, w, size);
+}
 function fmt(s) { return s.replace(/\{oli\}/g, save.oliName || 'Oli').replace(/\{fabio\}/g, save.fabioName || 'Fabio').replace(/\{rex\}/g, save.rexName || 'Rexi').replace(/\{baby\}/g, save.babyName || 'Baby'); }
 function overlap(a, b) { return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y; }
 
