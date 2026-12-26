@@ -11,7 +11,7 @@ const GFX = [
   { sky: ['#06142c', '#1f4677', '#86aed6'], far1: '#b4cbe4', far2: '#8eaacc', mid: '#5a7aa2', midHi: '#e8f1fb', near: '#14313f', haze: '205,228,255', sun: null, cloud: ['#dce9fb', '#9fb6d6'], g: ['#5f7591', '#2c3b52'], stone: '#8fa3bb' }, // 4 christmas night uses the ice art (ART), this entry only keeps the indexes aligned
   { sky: ['#2e9fe0', '#8fd8f5', '#e8f8ff'], far1: '#6fc3d8', far2: '#4aa8c8', mid: '#2f8f6a', midHi: '#52b98a', near: '#1d5a44', haze: '220,245,255', sun: [780, 95], sunCol: '255,246,200', cloud: ['#ffffff', '#d8eefc'], g: ['#ecd49a', '#b8935a'], stone: '#d0b27a' }, // 5 beach
   { sky: ['#0b3a6a', '#1f86b0', '#58d0d8'], far1: '#1b6a98', far2: '#14587e', mid: '#1a8aa0', midHi: '#35b8c0', near: '#0e4a62', haze: '120,220,235', sun: null, cloud: ['#9fe8f0', '#5fc0d0'], g: ['#d8c48a', '#8a7a48'], stone: '#b8a468' }, // 6 underwater
-  { sky: ['#2f5fa8', '#8fbde8', '#e8f3ff'], far1: '#a9c2de', far2: '#8aa8cc', mid: '#5c7ea6', midHi: '#dfeaf7', near: '#2a4a40', haze: '225,238,255', sun: [220, 100], sunCol: '255,248,220', cloud: ['#ffffff', '#d4e2f4'], g: ['#8a8f98', '#4a4f58'], stone: '#a0a6b0' }, // 7 mountains
+  { sky: ['#2f6fc4', '#8cc6ee', '#ffe9c4'], far1: '#a9bede', far2: '#8b9fc8', mid: '#5c7ea6', midHi: '#fff1dc', near: '#2a4a40', haze: '255,232,204', sun: [220, 100], sunCol: '255,236,170', cloud: ['#ffffff', '#f4dcc8'], g: ['#93806c', '#4c3f36'], stone: '#b3a694' }, // 7 mountains: a clear morning, warm light on the snow, cool blue only in the shadows
 ];
 const LP = 1920;
 function shade(hex, f) {
@@ -340,7 +340,7 @@ function paintFarNew(wi) {
     for (let i = 0; i < 14; i++) { const x = R() * LP, h = 40 + R() * 90; ctx.strokeStyle = 'rgba(20,110,120,.55)'; ctx.lineWidth = 8; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, 420); ctx.quadraticCurveTo(x + 14, 420 - h * 0.5, x - 6, 420 - h); ctx.stroke(); }
     hazeBand(240, 440, gx.haze, 0.55);
   } else { // huge snowy peaks
-    ridgePath(260, 150, 1.7, 8, 0, [2, 5, 9, 19], [0.6, 0.26, 0.1, 0.04]); ctx.fillStyle = vgrad(100, 340, '#ffffff', shade(gx.far1, 1.05), gx.far1); ctx.fill();
+    ridgePath(260, 150, 1.7, 8, 0, [2, 5, 9, 19], [0.6, 0.26, 0.1, 0.04]); ctx.fillStyle = vgrad(100, 340, '#fff4e0', '#e6d9dc', gx.far1); ctx.fill();
     { // light from the sun on the left: shade every slope that faces right, then rock crevices running down from each peak
       const pf = [2, 5, 9, 19], pa = [0.6, 0.26, 0.1, 0.04], py = x => 260 - 150 * ridge(x, 1.7, pf, pa);
       for (let x = 0; x < LP; x += 4) { const a = py(x), b = py(x + 4); const al = clamp((b - a) * 0.12, 0, 0.24); if (al > 0.01) { ctx.fillStyle = vgrad(a, a + 150, `rgba(70,95,145,${al})`, 'rgba(70,95,145,0)'); ctx.fillRect(x, a, 4, 150); } }
@@ -375,7 +375,7 @@ function paintMidNew(wi) {
     hazeBand(330, 445, gx.haze, 0.35);
   } else { // pine slopes
     const f = [3, 8, 17], a = [0.55, 0.3, 0.15], ry = x => 372 - 60 * ridge(x, 2.1, f, a);
-    ctx.beginPath(); ctx.moveTo(0, 445); for (let x = 0; x <= LP; x += 8) ctx.lineTo(x, ry(x)); ctx.lineTo(LP, 445); ctx.closePath(); ctx.fillStyle = vgrad(300, 445, '#7d93b0', '#4a617f'); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, 445); for (let x = 0; x <= LP; x += 8) ctx.lineTo(x, ry(x)); ctx.lineTo(LP, 445); ctx.closePath(); ctx.fillStyle = vgrad(300, 445, '#8db07a', '#4f7d58'); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.beginPath(); ctx.moveTo(0, 445); for (let x = 0; x <= LP; x += 8) ctx.lineTo(x, ry(x) + 14 + 8 * Math.sin(x * 0.05)); for (let x = LP; x >= 0; x -= 8) ctx.lineTo(x, ry(x)); ctx.fill();
     for (let i = 0; i < 40; i++) { const x = R() * LP; pine(x, ry(x) + 14, 60 + R() * 60, '#1f4a40', false); }
     hazeBand(320, 445, gx.haze, 0.3);
@@ -763,6 +763,7 @@ function drawScenery(wi, cam) { // everything of the backdrop that stands in fro
   ctx.fillStyle = vgrad(330, 440, `rgba(${gx.haze},0)`, `rgba(${gx.haze},${wi === 3 ? 0.12 : 0.22})`); ctx.fillRect(0, 330, W, 110);
   drawLandmarks(wi, cam * 0.5);
   drawDecor(wi, cam * 0.5);
+  if (wi === 1 || wi === 3) { ctx.fillStyle = vgrad(150, GROUND, `rgba(${gx.haze},0)`, `rgba(${gx.haze},${wi === 1 ? 0.34 : 0.16})`); ctx.fillRect(0, 150, W, GROUND - 150); } // dust and glow push the whole backdrop back: pillars and dark rocks there must not look like hazards
 }
 function supported(L, x) { for (const p of L.pits) if (x - 35 > p.x && x + 35 < p.x + p.w) return false; return true; }
 function drawGround(wi, L, cam) {
@@ -910,7 +911,7 @@ function critterCol() { return { 0: '#55b84a', 1: '#e0873a', 2: '#7ac8e8', 3: '#
 function drawCrumble(pl, cam) {
   const x = pl.x - cam + (pl.t != null && !pl.gone ? Math.sin(T * 70) * 2.5 : 0), y = pl.y, w = pl.w;
   if (x > W + 20 || x + w < -20 || y > H + 40) return;
-  const c = ART(G.wi) === 2 ? '#9fb4cc' : ART(G.wi) === 3 ? '#4a3a36' : '#a8967a';
+  const c = ART(G.wi) === 2 ? '#9fb4cc' : ART(G.wi) === 3 ? '#7a5c50' : '#a8967a';
   ctx.save(); if (pl.gone) ctx.globalAlpha = clamp(1 - (pl.y - pl.y0) / 260, 0, 1);
   if (!pl.gone) ell(x + w / 2, GROUND + 2, w * 0.4, 6, 0, 'rgba(0,0,0,.18)');
   rr(x, y, w, 34, 10); ctx.fillStyle = vgrad(y, y + 34, shade(c, 1.25), c, shade(c, 0.65)); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#2b1a0c'; ctx.stroke();
@@ -943,7 +944,7 @@ function drawPlatform(pl, cam, wi) {
     for (let i = 0; i < w / 18; i++) { const ix = x + 9 + i * 18, len = 8 + hash(pl.x + i) * 16; ctx.beginPath(); ctx.moveTo(ix - 4, y + 22); ctx.lineTo(ix + 4, y + 22); ctx.lineTo(ix, y + 22 + len); ctx.fill(); }
     rr(x - 3, y - 6, w + 6, 10, 5); ctx.fillStyle = '#fff'; ctx.fill();
   } else { // basalt with glowing seam
-    rr(x, y, w, 26, 6); ctx.fillStyle = vgrad(y, y + 26, '#4a3530', '#2a1c18', '#140c0a'); ctx.fill();
+    rr(x, y, w, 26, 6); ctx.fillStyle = vgrad(y, y + 26, '#8a6a5c', '#5c443a', '#33241e'); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,192,122,.75)'; ctx.stroke();
     ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 1.5; for (let i = 1; i < w / 26; i++) { ctx.beginPath(); ctx.moveTo(x + i * 26, y + 4); ctx.lineTo(x + i * 26 + 3, y + 24); ctx.stroke(); }
     ctx.save(); ctx.shadowColor = '#ff5a00'; ctx.shadowBlur = LOWFX ? 0 : (12); rr(x + 2, y - 3, w - 4, 6, 3); ctx.fillStyle = `rgb(255,${110 + 40 * Math.sin(T * 3) | 0},40)`; ctx.fill(); ctx.restore();
   }
@@ -986,7 +987,7 @@ function glow(x, y, r, rgb, a) {
   if (!c) { c = glowCache[rgb] = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, `rgba(${rgb},1)`); gr.addColorStop(0.4, `rgba(${rgb},.35)`); gr.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a; ctx.drawImage(c, x - r, y - r, r * 2, r * 2); ctx.restore();
 }
-const REX_LIGHT = ['255,220,140', '255,190,120', '190,225,255', '255,230,170', '255,210,140', '255,230,170', '170,240,255', '255,225,170'], DESAT = [0.3, 0.22, 0.2, 0.12, 0.2, 0.28, 0.2, 0.24];
+const REX_LIGHT = ['255,220,140', '255,190,120', '190,225,255', '255,230,170', '255,210,140', '255,230,170', '170,240,255', '255,225,170'], DESAT = [0.3, 0.22, 0.2, 0.12, 0.2, 0.28, 0.2, 0.1];
 function desatBackdrop(wi) { // the backdrop loses colour so Rex, enemies and pickups are the most saturated things on screen
   if (LOWFX) return; ctx.save(); ctx.globalCompositeOperation = 'saturation'; ctx.globalAlpha = DESAT[wi] || 0.2; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, W, GROUND); ctx.restore();
 }
@@ -1038,7 +1039,7 @@ function nightTint(a, k, y0, y1, draw) { // run draw() with its colours turned t
   main.save(); main.setTransform(1, 0, 0, 1, 0, 0); main.drawImage(nightC, 0, top, w, bh, 0, top, w, bh); main.restore();
 }
 // per-world colour grade (cool sky, warm ground), a little stronger towards the end of the level
-const GRADE = [['0,60,70,.07', '70,30,0,.07'], ['40,40,90,.06', '120,40,0,.10'], ['90,140,255,.10', '170,120,255,.08'], ['60,0,40,.12', '255,70,0,.12'], ['10,20,90,.14', '255,150,60,.06'], ['0,90,130,.06', '255,170,60,.08'], ['0,120,150,.12', '0,30,110,.16'], ['60,90,160,.08', '120,80,60,.08']];
+const GRADE = [['0,60,70,.07', '70,30,0,.07'], ['40,40,90,.06', '120,40,0,.10'], ['90,140,255,.10', '170,120,255,.08'], ['60,0,40,.12', '255,70,0,.12'], ['10,20,90,.14', '255,150,60,.06'], ['0,90,130,.06', '255,170,60,.08'], ['0,120,150,.12', '0,30,110,.16'], ['40,110,200,.05', '255,160,70,.09']];
 function colorGrade(wi, u) {
   const gr = GRADE[wi]; if (!gr) return; const k = 0.75 + 0.5 * u, c = s => { const a = s.split(','); return `rgba(${a[0]},${a[1]},${a[2]},${(+a[3] * k).toFixed(3)})`; };
   const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, c(gr[0])); g.addColorStop(1, c(gr[1])); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
